@@ -59,6 +59,13 @@ describe("browser compiler client", () => {
     ).resolves.toContainEqual(expect.objectContaining({ severity: "error", code: "xian.lint.E014" }));
   });
 
+  it("diagnoses retired proof calls in the browser editor", async () => {
+    const source = "@export\ndef check():\n    return zk.verify_groth16('key', 'proof', [])";
+    await expect(diagnoseContractInBrowser("con_check", source)).resolves.toContainEqual(
+      expect.objectContaining({ severity: "error", message: expect.stringContaining("implicit zk host module has been retired") })
+    );
+  });
+
   it("exposes compiler metadata through the same browser surface", async () => {
     await expect(getCompilerVersionInBrowser()).resolves.toMatchObject({
       artifact_format: "xian_contract_artifact_v1",
