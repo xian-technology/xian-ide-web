@@ -23,6 +23,7 @@ describe("contract deployment", () => {
 
     const result = await deployContractSource({
       chainId: "xian-local",
+      expectedSender: "alice",
       name: "con_counter",
       source: COUNTER_SOURCE,
       sendCall,
@@ -34,6 +35,7 @@ describe("contract deployment", () => {
     expect(payload).toBeDefined();
     if (!payload) return;
     expect(payload.chainId).toBe("xian-local");
+    expect(payload.expectedSender).toBe("alice");
     expect(payload.contract).toBe("submission");
     expect(payload.function).toBe("submit_contract");
     expect(payload.chi).toBeUndefined();
@@ -45,7 +47,7 @@ describe("contract deployment", () => {
   it("passes constructor arguments only when there are some", async () => {
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
     const deploy = (constructorArgs?: Record<string, unknown>) =>
-      deployContractSource({ chainId: "xian-local", name: "con_counter", source: COUNTER_SOURCE, sendCall, constructorArgs });
+      deployContractSource({ chainId: "xian-local", expectedSender: "alice", name: "con_counter", source: COUNTER_SOURCE, sendCall, constructorArgs });
 
     await deploy({ start: 5 });
     await deploy({});
@@ -62,6 +64,7 @@ describe("contract deployment", () => {
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
     await expect(deployContractSource({
       chainId: "xian-local",
+      expectedSender: "alice",
       name: "con_counter",
       source: source as unknown as string,
       sendCall,
@@ -83,7 +86,7 @@ describe("contract execution", () => {
 
     expect(result).toEqual({ txHash: "abc123" });
     expect(simulate).toHaveBeenCalledWith({ sender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 } });
-    expect(sendCall).toHaveBeenCalledWith({ chainId: "xian-local", contract: "con_counter", function: "increment", kwargs: { by: 2 }, chi: 1_002 });
+    expect(sendCall).toHaveBeenCalledWith({ chainId: "xian-local", expectedSender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 }, chi: 1_002 });
   });
 
   it("refuses a call whose simulated cost exceeds the transaction cap", async () => {

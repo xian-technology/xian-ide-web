@@ -88,6 +88,8 @@ describe("signing chain id", () => {
     firstStatus.resolve({ result: { node_info: { network: "first" } } });
 
     await expect(pending).resolves.toEqual({ txHash: "abc123" });
-    expect(sendCall).toHaveBeenCalledWith({ chainId: "first", contract: "con_example", function: "get", kwargs: {}, chi: 102 });
+    expect(sendCall).toHaveBeenCalledWith({
+      chainId: "first", expectedSender: "alice", contract: "con_example", function: "get", kwargs: {}, chi: 102
+    });
   });
 });

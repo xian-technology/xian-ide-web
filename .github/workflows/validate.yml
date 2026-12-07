@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: c916435350dc231ad1845e019e7bea6e061cc843
+          ref: 45a925f9466a12d2be5fe1e783e6c20b8565e3ae
           path: xian-js
 
       - name: Set up Rust

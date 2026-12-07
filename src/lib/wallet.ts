@@ -11,6 +11,7 @@ import {
   type SendCallResult,
   type WalletInfo
 } from "@xian-tech/web-kit";
+import type { WalletSendCallRequest } from "./deployment";
 
 export {
   connectWallet as connect,
@@ -24,35 +25,20 @@ export {
 export type { WalletInfo };
 
 /**
- * Submit a contract call through the injected wallet, pinned to the chain the
- * IDE is connected to. Resolves only once the transaction executed
+ * Submit a contract call through the injected wallet, bound to the IDE's
+ * chain and account. Resolves only once the transaction executed
  * successfully: the provider itself resolves on CheckTx rejection and on
  * failed execution, so those outcomes are turned into errors here.
  */
-export async function sendCall(payload: {
-  chainId: string;
-  contract: string;
-  function: string;
-  kwargs: Record<string, unknown>;
-  chi?: number;
-}): Promise<SendCallResult> {
+export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promise<SendCallResult> {
   const wallet = getInjectedWallet();
   if (!wallet) {
     throw new Error("Xian wallet extension not detected. Install it and reload.");
   }
-  const intent: Record<string, unknown> = {
-    chainId: payload.chainId,
-    contract: payload.contract,
-    function: payload.function,
-    kwargs: payload.kwargs
-  };
-  if (payload.chi !== undefined) {
-    intent.chiSupplied = payload.chi;
-  }
-  const result = (await wallet.request({
-    method: "xian_sendCall",
-    params: [{ intent, mode: "checktx", waitForTx: true }]
-  })) as SendCallResult;
+  const result = await wallet.sendCall(
+    chi === undefined ? intent : { ...intent, chiSupplied: chi },
+    { mode: "checktx", waitForTx: true }
+  ) as SendCallResult;
   assertSendCallSucceeded(result);
   return result;
 }

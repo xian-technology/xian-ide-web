@@ -83,8 +83,8 @@ export function useIDE() {
   const [console, setConsole] = useState<ConsoleEntry[]>([]);
 
   // Wallet
-  const [walletConnected, setWalletConnected] = useState(false);
   const [walletAccount, setWalletAccount] = useState<string | null>(null);
+  const walletConnected = walletAccount !== null;
 
   // Contract explorer
   const [loadedMethods, setLoadedMethods] = useState<ContractMethod[]>([]);
@@ -212,18 +212,23 @@ export function useIDE() {
   const connectWallet = useCallback(async () => {
     try {
       const accounts = await wallet.connect();
-      if (accounts.length > 0) {
-        setWalletConnected(true);
-        setWalletAccount(accounts[0]!);
-        log("success", `Wallet connected: ${accounts[0]!.slice(0, 8)}...${accounts[0]!.slice(-6)}`);
+      const account = accounts[0];
+      if (account) {
+        setWalletAccount(account);
+        log("success", `Wallet connected: ${account.slice(0, 8)}...${account.slice(-6)}`);
       }
     } catch (e) {
       log("error", `Wallet: ${e instanceof Error ? e.message : "Connection failed"}`);
     }
   }, [log]);
 
+  useEffect(() => {
+    if (walletConnected) {
+      return wallet.onAccountsChanged(([account]) => setWalletAccount(account ?? null));
+    }
+  }, [walletConnected]);
+
   const disconnectWallet = useCallback(() => {
-    setWalletConnected(false);
     setWalletAccount(null);
     log("info", "Wallet disconnected");
   }, [log]);
@@ -329,7 +334,7 @@ export function useIDE() {
 
   const deployContract = useCallback(
     async (name: string, code: string) => {
-      if (!walletConnected) {
+      if (!walletAccount) {
         log("error", "Connect wallet first");
         return;
       }
@@ -343,6 +348,7 @@ export function useIDE() {
         log("info", `Submitting ${name} source...`);
         const result = await deployContractSource({
           chainId: await rpc.requireChainId(),
+          expectedSender: walletAccount,
           name,
           source: code,
           sendCall: wallet.sendCall,
@@ -356,14 +362,14 @@ export function useIDE() {
         setDeploying(false);
       }
     },
-    [log, rpc, walletConnected]
+    [log, rpc, walletAccount]
   );
 
   // ── Execute function on-chain ──────────────────────────────
 
   const executeFunction = useCallback(
     async (contract: string, func: string, kwargs: Record<string, unknown>, chi?: number) => {
-      if (!walletConnected) {
+      if (!walletAccount) {
         log("error", "Connect wallet first");
         return;
       }
@@ -378,7 +384,7 @@ export function useIDE() {
 
         const result = await executeContractCall({
           rpc,
-          sender: walletAccount!,
+          sender: walletAccount,
           contract,
           function: func,
           kwargs,
@@ -395,7 +401,7 @@ export function useIDE() {
         setExecuting(false);
       }
     },
-    [walletConnected, walletAccount, log, rpc]
+    [walletAccount, log, rpc]
   );
 
   // ── Query state ────────────────────────────────────────────

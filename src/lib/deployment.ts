@@ -2,6 +2,7 @@ import { chiToSupply } from "@xian-tech/client";
 
 export interface WalletSendCallRequest {
   chainId: string;
+  expectedSender: string;
   contract: string;
   function: string;
   kwargs: Record<string, unknown>;
@@ -13,6 +14,7 @@ export type WalletSendCall = (payload: WalletSendCallRequest) => Promise<unknown
 export interface DeployContractSourceOptions {
   /** Chain the IDE reads from; the wallet refuses to sign for another chain. */
   chainId: string;
+  expectedSender: string;
   name: string;
   source: string;
   constructorArgs?: Record<string, unknown>;
@@ -40,6 +42,7 @@ export async function deployContractSource(
 
   return options.sendCall({
     chainId: options.chainId,
+    expectedSender: options.expectedSender,
     contract: "submission",
     function: "submit_contract",
     kwargs,
@@ -87,6 +90,7 @@ export async function executeContractCall(options: ExecuteContractCallOptions): 
   }
   return options.sendCall({
     chainId,
+    expectedSender: options.sender,
     contract: options.contract,
     function: options.function,
     kwargs: options.kwargs,
