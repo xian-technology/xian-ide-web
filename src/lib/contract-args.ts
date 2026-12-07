@@ -41,10 +41,11 @@ function argumentValue(text: string, type: string): unknown {
 }
 
 export function parseArg(value: string, annotation: string, argName: string): ArgParseResult {
-  const text = value.trim();
-  if (!text) return { ok: true, value: null };
   const type = annotation.toLowerCase().split("[", 1)[0];
-  if (type === "str" || !type) return { ok: true, value };
+  const isText = type === "str" || !type;
+  const text = isText ? value : value.trim();
+  if (!text) return { ok: true, value: null };
+  if (isText) return { ok: true, value: text };
   try {
     const parsed = argumentValue(text, type);
     // Wallet requests use JSON-compatible wrappers. Use the same shapes for

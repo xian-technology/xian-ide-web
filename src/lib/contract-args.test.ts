@@ -64,6 +64,11 @@ describe("method argument inputs", () => {
     expect(buildMethodKwargs(inputs, "con_b", transfer)).toEqual({ ok: true, kwargs: {} });
   });
 
+  it("passes a whitespace-only string through to the contract", () => {
+    const inputs = withMethodArgInput({}, "con_a", "transfer", "to", "  ");
+    expect(buildMethodKwargs(inputs, "con_a", transfer)).toEqual({ ok: true, kwargs: { to: "  " } });
+  });
+
   it("reports the first unparsable argument", () => {
     const inputs = { [methodArgsKey("con_a", "transfer")]: { amount: "1,5" } };
     const built = buildMethodKwargs(inputs, "con_a", transfer);
