@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { displayValue } from "../lib/contract-args";
 import * as rpc from "../lib/xian-client";
-import { DEFAULT_RPC } from "../lib/network";
 import * as wallet from "../lib/wallet";
 import {
   compilerErrorMessage,
@@ -12,6 +11,7 @@ import {
   diagnoseContractInBrowser,
 } from "../lib/compiler-client";
 import { deployContractSource, executeContractCall } from "../lib/deployment";
+import { useNetwork } from "./useNetwork";
 
 export interface ContractFile {
   id: string;
@@ -37,7 +37,6 @@ export interface ContractMethod {
 
 const STORAGE_FILES = "xian-ide-files";
 const STORAGE_ACTIVE = "xian-ide-active-file";
-const STORAGE_NETWORK = "xian-ide-network-url";
 
 function loadFiles(): ContractFile[] {
   try {
@@ -70,14 +69,6 @@ function loadActiveId(files: ContractFile[]): string | null {
   }
 }
 
-function loadNetwork(): string {
-  try {
-    return localStorage.getItem(STORAGE_NETWORK) || DEFAULT_RPC;
-  } catch {
-    return DEFAULT_RPC;
-  }
-}
-
 function contractNameFromFileName(name: string): string {
   return name.replace(/\.s\.py$/i, "").replace(/\.py$/i, "").trim();
 }
@@ -95,10 +86,6 @@ export function useIDE() {
   // Wallet
   const [walletConnected, setWalletConnected] = useState(false);
   const [walletAccount, setWalletAccount] = useState<string | null>(null);
-
-  // Network (persisted)
-  const [networkUrl, setNetworkUrl] = useState<string>(loadNetwork);
-  const [networkOnline, setNetworkOnline] = useState(false);
 
   // Contract explorer
   const [loadedMethods, setLoadedMethods] = useState<ContractMethod[]>([]);
@@ -135,11 +122,6 @@ export function useIDE() {
       else localStorage.removeItem(STORAGE_ACTIVE);
     } catch { /* ignore */ }
   }, [activeFileId]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_NETWORK, networkUrl);
-    } catch { /* ignore */ }
-  }, [networkUrl]);
   // ── Console ────────────────────────────────────────────────
 
   const log = useCallback((type: ConsoleEntry["type"], message: string) => {
@@ -150,6 +132,7 @@ export function useIDE() {
   }, []);
 
   const clearConsole = useCallback(() => setConsole([]), []);
+  const { networkUrl, networkOnline, changeNetwork } = useNetwork(log);
 
   // ── Files ──────────────────────────────────────────────────
 
@@ -224,25 +207,6 @@ export function useIDE() {
   const markFileSaved = useCallback((id: string) => {
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dirty: false } : f)));
   }, []);
-
-  // ── Network ────────────────────────────────────────────────
-
-  const changeNetwork = useCallback(
-    async (url: string) => {
-      setNetworkUrl(url);
-      rpc.setRpcUrl(url);
-      const online = await rpc.checkConnection();
-      setNetworkOnline(online);
-      log(online ? "success" : "error", online ? `Connected to ${url}` : `Cannot reach ${url}`);
-    },
-    [log]
-  );
-
-  // Check network connection on mount and endpoint changes
-  useEffect(() => {
-    rpc.setRpcUrl(networkUrl);
-    rpc.checkConnection().then(setNetworkOnline);
-  }, [networkUrl]);
 
   // ── Wallet ─────────────────────────────────────────────────
 
