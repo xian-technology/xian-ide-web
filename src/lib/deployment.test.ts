@@ -71,13 +71,15 @@ describe("contract deployment", () => {
 });
 
 describe("contract execution", () => {
-  const call = { chainId: "xian-local", sender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 } };
+  const call = { sender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 } };
+
+  const rpc = (simulate: SimulateCall) => ({ requireChainId: async () => "xian-local", simulate });
 
   it("supplies the simulated cost plus the 2-chi margin", async () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 1_000 }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({ txHash: "abc123" }));
 
-    const result = await executeContractCall({ ...call, simulate, sendCall });
+    const result = await executeContractCall({ ...call, rpc: rpc(simulate), sendCall });
 
     expect(result).toEqual({ txHash: "abc123" });
     expect(simulate).toHaveBeenCalledWith({ sender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 } });
@@ -88,7 +90,7 @@ describe("contract execution", () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 200_001 }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
 
-    await expect(executeContractCall({ ...call, simulate, sendCall })).rejects.toThrow(/exceeds the per-transaction limit/);
+    await expect(executeContractCall({ ...call, rpc: rpc(simulate), sendCall })).rejects.toThrow(/exceeds the per-transaction limit/);
     expect(sendCall).not.toHaveBeenCalled();
   });
 
@@ -96,7 +98,7 @@ describe("contract execution", () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 1_000 }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
 
-    await executeContractCall({ ...call, chi: 7_000, simulate, sendCall });
+    await executeContractCall({ ...call, chi: 7_000, rpc: rpc(simulate), sendCall });
 
     expect(simulate).not.toHaveBeenCalled();
     expect(sendCall.mock.calls[0]?.[0].chi).toBe(7_000);
@@ -106,7 +108,7 @@ describe("contract execution", () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: false, chiUsed: 0, error: "AssertionError: nope" }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
 
-    await expect(executeContractCall({ ...call, simulate, sendCall })).rejects.toThrow("Simulation failed: AssertionError: nope");
+    await expect(executeContractCall({ ...call, rpc: rpc(simulate), sendCall })).rejects.toThrow("Simulation failed: AssertionError: nope");
     expect(sendCall).not.toHaveBeenCalled();
   });
 
@@ -114,6 +116,6 @@ describe("contract execution", () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: false, chiUsed: 0, error }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
 
-    await expect(executeContractCall({ ...call, simulate, sendCall })).rejects.toThrow("Simulation failed: Unknown error");
+    await expect(executeContractCall({ ...call, rpc: rpc(simulate), sendCall })).rejects.toThrow("Simulation failed: Unknown error");
   });
 });

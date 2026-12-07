@@ -1,51 +1,6 @@
 import { XianClient } from "@xian-tech/client";
 
 import { DEFAULT_VM_PROFILE } from "./profile";
-import { DEFAULT_RPC } from "./network";
-
-let rpcUrl = DEFAULT_RPC;
-let client = new XianClient({ rpcUrl, vmProfile: DEFAULT_VM_PROFILE });
-
-export function setRpcUrl(url: string) {
-  rpcUrl = url.replace(/\/+$/, "");
-  client = new XianClient({ rpcUrl, vmProfile: DEFAULT_VM_PROFILE });
-}
-
-export function getRpcUrl(): string {
-  return rpcUrl;
-}
-
-// ── Contract queries ──────────────────────────────────────────
-
-export async function getContractSource(contract: string): Promise<string | null> {
-  return client.getContractSource(contract);
-}
-
-export async function getContractMethods(
-  contract: string
-): Promise<Array<{ name: string; arguments: Array<{ name: string; type: string }> }>> {
-  const [ir, methods] = await Promise.all([
-    client.getContractIr(contract),
-    client.getContractMethods(contract),
-  ]);
-  if (ir === null) return [];
-
-  const { functions } = JSON.parse(ir) as { functions: { name: string; visibility: string }[] };
-  const exported = new Set(functions.filter((func) => func.visibility === "export").map((func) => func.name));
-  return methods.filter((method) => exported.has(method.name));
-}
-
-export async function getContractVars(
-  contract: string
-): Promise<{ variables: string[]; hashes: string[] }> {
-  return client.getContractVars(contract);
-}
-
-export async function getState(key: string): Promise<unknown> {
-  return client.getStateKey(key);
-}
-
-// ── Simulation ────────────────────────────────────────────────
 
 export interface SimulationResult {
   success: boolean;
@@ -55,72 +10,95 @@ export interface SimulationResult {
   stateChanges?: Record<string, unknown>;
 }
 
-export async function simulate(payload: {
-  sender: string;
-  contract: string;
-  function: string;
-  kwargs: Record<string, unknown>;
-}): Promise<SimulationResult> {
-  try {
-    const decoded = await client.simulate(payload);
-    const rawStateChanges = decoded.state_changes ?? decoded.state;
-    const stateChanges =
-      rawStateChanges !== null && typeof rawStateChanges === "object" && !Array.isArray(rawStateChanges)
-        ? rawStateChanges as Record<string, unknown>
+/** RPC instance for one IDE network selection, including its in-flight operations. */
+export class IdeRpc {
+  private readonly client: XianClient;
+
+  constructor(rpcUrl: string) {
+    this.client = new XianClient({ rpcUrl, vmProfile: DEFAULT_VM_PROFILE });
+  }
+
+  async getContractSource(contract: string): Promise<string | null> {
+    return this.client.getContractSource(contract);
+  }
+
+  async getContractMethods(
+    contract: string
+  ): Promise<Array<{ name: string; arguments: Array<{ name: string; type: string }> }>> {
+    const [ir, methods] = await Promise.all([
+      this.client.getContractIr(contract),
+      this.client.getContractMethods(contract),
+    ]);
+    if (ir === null) return [];
+
+    const { functions } = JSON.parse(ir) as { functions: { name: string; visibility: string }[] };
+    const exported = new Set(functions.filter((func) => func.visibility === "export").map((func) => func.name));
+    return methods.filter((method) => exported.has(method.name));
+  }
+
+  async getContractVars(
+    contract: string
+  ): Promise<{ variables: string[]; hashes: string[] }> {
+    return this.client.getContractVars(contract);
+  }
+
+  async getState(key: string): Promise<unknown> {
+    return this.client.getStateKey(key);
+  }
+
+  async simulate(payload: {
+    sender: string;
+    contract: string;
+    function: string;
+    kwargs: Record<string, unknown>;
+  }): Promise<SimulationResult> {
+    try {
+      const decoded = await this.client.simulate(payload);
+      const rawStateChanges = decoded.state_changes ?? decoded.state;
+      const stateChanges =
+        rawStateChanges !== null && typeof rawStateChanges === "object" && !Array.isArray(rawStateChanges)
+          ? rawStateChanges as Record<string, unknown>
+          : undefined;
+      return {
+        success: decoded.status === 0,
+        chiUsed: Number(decoded.chi_used ?? 0),
+        result: decoded.result ?? null,
+        error: decoded.status !== 0 ? String(decoded.result ?? "Simulation failed") : undefined,
+        stateChanges,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        chiUsed: 0,
+        result: null,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+
+  async requireChainId(): Promise<string> {
+    const status = await this.client.getStatus();
+    const result = status.result;
+    const nodeInfo =
+      typeof result === "object" && result !== null
+        ? (result as { node_info?: unknown }).node_info
         : undefined;
-    return {
-      success: decoded.status === 0,
-      chiUsed: Number(decoded.chi_used ?? 0),
-      result: decoded.result ?? null,
-      error: decoded.status !== 0 ? String(decoded.result ?? "Simulation failed") : undefined,
-      stateChanges,
-    };
-  } catch (error) {
-    return {
-      success: false,
-      chiUsed: 0,
-      result: null,
-      error: error instanceof Error ? error.message : String(error)
-    };
+    const network =
+      typeof nodeInfo === "object" && nodeInfo !== null
+        ? (nodeInfo as { network?: unknown }).network
+        : undefined;
+    if (typeof network !== "string" || !network.trim()) {
+      throw new Error("Selected node did not report a chain id; cannot pin the wallet network.");
+    }
+    return network;
   }
-}
 
-// ── Chain info ────────────────────────────────────────────────
-
-export async function getChainId(): Promise<string> {
-  const status = await client.getStatus();
-  const result = status.result;
-  const nodeInfo =
-    typeof result === "object" && result !== null
-      ? (result as { node_info?: unknown }).node_info
-      : undefined;
-  const network =
-    typeof nodeInfo === "object" && nodeInfo !== null
-      ? (nodeInfo as { network?: unknown }).network
-      : undefined;
-  return typeof network === "string" ? network : "unknown";
-}
-
-/** Chain id of the selected node, required before signing anything for it. */
-export async function requireChainId(): Promise<string> {
-  const chainId = await getChainId();
-  if (chainId === "unknown") {
-    throw new Error("Selected node did not report a chain id; cannot pin the wallet network.");
-  }
-  return chainId;
-}
-
-export async function getNonce(address: string): Promise<number> {
-  return Number(await client.getNonce(address));
-}
-
-// ── Health check ──────────────────────────────────────────────
-
-export async function checkConnection(): Promise<boolean> {
-  try {
-    await client.getStatus();
-    return true;
-  } catch {
-    return false;
+  async checkConnection(): Promise<boolean> {
+    try {
+      await this.client.getStatus();
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

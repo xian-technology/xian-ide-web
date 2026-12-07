@@ -1,6 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { displayValue } from "../lib/contract-args";
-import * as rpc from "../lib/xian-client";
 import * as wallet from "../lib/wallet";
 import {
   compilerErrorMessage,
@@ -132,7 +131,7 @@ export function useIDE() {
   }, []);
 
   const clearConsole = useCallback(() => setConsole([]), []);
-  const { networkUrl, networkOnline, changeNetwork } = useNetwork(log);
+  const { rpc, networkUrl, networkOnline, changeNetwork } = useNetwork(log);
 
   // ── Files ──────────────────────────────────────────────────
 
@@ -246,7 +245,7 @@ export function useIDE() {
         log("error", `Failed to load: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-    [createFile, log]
+    [createFile, log, rpc]
   );
 
   const loadContractMethods = useCallback(
@@ -274,7 +273,7 @@ export function useIDE() {
         log("error", `Failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-    [log]
+    [log, rpc]
   );
 
   useEffect(() => {
@@ -323,7 +322,7 @@ export function useIDE() {
         setSimulating(false);
       }
     },
-    [walletAccount, log]
+    [walletAccount, log, rpc]
   );
 
   // ── Deploy ─────────────────────────────────────────────────
@@ -357,7 +356,7 @@ export function useIDE() {
         setDeploying(false);
       }
     },
-    [log, walletConnected]
+    [log, rpc, walletConnected]
   );
 
   // ── Execute function on-chain ──────────────────────────────
@@ -378,13 +377,12 @@ export function useIDE() {
         log("info", `Simulating ${contract}.${func}()...`);
 
         const result = await executeContractCall({
-          chainId: await rpc.requireChainId(),
+          rpc,
           sender: walletAccount!,
           contract,
           function: func,
           kwargs,
           chi,
-          simulate: rpc.simulate,
           sendCall: wallet.sendCall,
         });
 
@@ -397,7 +395,7 @@ export function useIDE() {
         setExecuting(false);
       }
     },
-    [walletConnected, walletAccount, log]
+    [walletConnected, walletAccount, log, rpc]
   );
 
   // ── Query state ────────────────────────────────────────────
@@ -413,7 +411,7 @@ export function useIDE() {
         return null;
       }
     },
-    [log]
+    [log, rpc]
   );
 
   const checkCurrentFile = useCallback(async () => {

@@ -54,15 +54,13 @@ export type SimulateCall = (request: {
 }) => Promise<{ success: boolean; chiUsed: number; error?: string }>;
 
 export interface ExecuteContractCallOptions {
-  /** Chain the IDE reads from; the wallet refuses to sign for another chain. */
-  chainId: string;
+  rpc: { requireChainId(): Promise<string>; simulate: SimulateCall };
   sender: string;
   contract: string;
   function: string;
   kwargs: Record<string, unknown>;
   /** Explicit chi budget; without one the call is simulated first. */
   chi?: number;
-  simulate: SimulateCall;
   sendCall: WalletSendCall;
 }
 
@@ -72,9 +70,11 @@ export interface ExecuteContractCallOptions {
  * (`chiToSupply`), which absorbs a transaction landing in between.
  */
 export async function executeContractCall(options: ExecuteContractCallOptions): Promise<unknown> {
+  const { rpc } = options;
+  const chainId = await rpc.requireChainId();
   let chi = options.chi;
   if (!chi) {
-    const simulation = await options.simulate({
+    const simulation = await rpc.simulate({
       sender: options.sender,
       contract: options.contract,
       function: options.function,
@@ -86,7 +86,7 @@ export async function executeContractCall(options: ExecuteContractCallOptions): 
     chi = chiToSupply(simulation.chiUsed);
   }
   return options.sendCall({
-    chainId: options.chainId,
+    chainId,
     contract: options.contract,
     function: options.function,
     kwargs: options.kwargs,
