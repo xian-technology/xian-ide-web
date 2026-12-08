@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { displayValue } from "../lib/contract-args";
+import { restoreContractFiles, type ContractFile } from "../lib/contract-files";
+import type { ChainOrigin } from "../lib/network";
 import * as wallet from "../lib/wallet";
 import {
   compilerErrorMessage,
@@ -10,15 +12,8 @@ import {
   diagnoseContractInBrowser,
 } from "../lib/compiler-client";
 import { deployContractSource, executeContractCall } from "../lib/deployment";
+import { useContractExplorer } from "./useContractExplorer";
 import { useNetwork } from "./useNetwork";
-
-export interface ContractFile {
-  id: string;
-  name: string;
-  code: string;
-  dirty: boolean;
-  fromChain?: boolean;
-}
 
 type FilePlacement = "before" | "after";
 
@@ -41,18 +36,7 @@ function loadFiles(): ContractFile[] {
   try {
     const raw = localStorage.getItem(STORAGE_FILES);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (f): f is ContractFile =>
-          f && typeof f.id === "string" && typeof f.name === "string" && typeof f.code === "string"
-      )
-      .map((f) => ({
-        ...f,
-        dirty: false,
-        fromChain: f.fromChain === true || !f.name.toLowerCase().endsWith(".py"),
-      }));
+    return restoreContractFiles(JSON.parse(raw));
   } catch {
     return [];
   }
@@ -86,11 +70,6 @@ export function useIDE() {
   const [walletAccount, setWalletAccount] = useState<string | null>(null);
   const walletConnected = walletAccount !== null;
 
-  // Contract explorer
-  const [loadedMethods, setLoadedMethods] = useState<ContractMethod[]>([]);
-  const [loadedVars, setLoadedVars] = useState<string[]>([]);
-  const [explorerContract, setExplorerContract] = useState("");
-
   // Loading states
   const [deploying, setDeploying] = useState(false);
   const [simulating, setSimulating] = useState(false);
@@ -98,8 +77,7 @@ export function useIDE() {
   const [checking, setChecking] = useState(false);
   const deployingRef = useRef(false);
   const executingRef = useRef(false);
-  const explorerRequestRef = useRef(0);
-  const activeExplorerKeyRef = useRef<string | null>(null);
+  const loadRequestRef = useRef(0);
 
   // Compiler diagnostics keyed by file id, so they stay scoped per editor tab.
   const [diagnosticsByFile, setDiagnosticsByFile] = useState<Record<string, EditorDiagnostic[]>>({});
@@ -131,16 +109,21 @@ export function useIDE() {
   }, []);
 
   const clearConsole = useCallback(() => setConsole([]), []);
-  const { rpc, networkUrl, networkOnline, changeNetwork } = useNetwork(log);
+  const { rpc, networkUrl, networkOrigin, networkOnline, changeNetwork, recordChainId } = useNetwork(log);
 
   // ── Files ──────────────────────────────────────────────────
 
   const activeFile = files.find((f) => f.id === activeFileId) ?? null;
+  const explorer = useContractExplorer(activeFile, networkOrigin, rpc, log);
+  const explorerChain = explorer.file?.origin ?? null;
 
   const createFile = useCallback(
-    (name: string, code: string, fromChain = false) => {
+    (name: string, code: string, origin?: ChainOrigin) => {
       const id = genId();
-      const file: ContractFile = { id, name, code, dirty: false, fromChain };
+      const base = { id, name, code, dirty: false };
+      const file: ContractFile = origin
+        ? { ...base, fromChain: true, origin }
+        : { ...base, fromChain: false };
       setFiles((prev) => [...prev, file]);
       setActiveFileId(id);
       return id;
@@ -237,73 +220,42 @@ export function useIDE() {
 
   const loadContractFromChain = useCallback(
     async (contractName: string) => {
+      const requestId = ++loadRequestRef.current;
       try {
         log("info", `Loading ${contractName} from chain...`);
+        const chainId = await rpc.requireChainId();
         const source = await rpc.getContractSource(contractName);
+        await rpc.requireChainId(chainId);
+        if (requestId !== loadRequestRef.current) return;
+        recordChainId(chainId);
         if (!source) {
           log("error", `Contract "${contractName}" not found`);
           return;
         }
-        createFile(contractName, source, true);
+        createFile(contractName, source, { rpcUrl: networkUrl, chainId });
         log("success", `Loaded ${contractName}`);
       } catch (e) {
-        log("error", `Failed to load: ${e instanceof Error ? e.message : String(e)}`);
+        if (requestId === loadRequestRef.current) {
+          log("error", `Failed to load: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
     },
-    [createFile, log, rpc]
+    [createFile, log, networkUrl, recordChainId, rpc]
   );
-
-  const loadContractMethods = useCallback(
-    async (contractName: string) => {
-      const requestId = ++explorerRequestRef.current;
-      try {
-        const [methods, vars] = await Promise.all([
-          rpc.getContractMethods(contractName),
-          rpc.getContractVars(contractName),
-        ]);
-        if (requestId !== explorerRequestRef.current) return;
-        const allVars = [...vars.variables, ...vars.hashes];
-        setLoadedMethods(methods);
-        setLoadedVars(allVars);
-        setExplorerContract(contractName);
-        log(
-          "info",
-          `${contractName}: ${methods.length} callable, ${allVars.length} variables`
-        );
-      } catch (e) {
-        if (requestId !== explorerRequestRef.current) return;
-        setLoadedMethods([]);
-        setLoadedVars([]);
-        setExplorerContract(contractName);
-        log("error", `Failed: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    },
-    [log, rpc]
-  );
-
-  useEffect(() => {
-    if (activeFile?.fromChain !== true) {
-      explorerRequestRef.current += 1;
-      activeExplorerKeyRef.current = null;
-      return;
-    }
-    const explorerKey = `${networkUrl}:${activeFile.id}:${activeFile.name}`;
-    if (activeExplorerKeyRef.current === explorerKey) return;
-    activeExplorerKeyRef.current = explorerKey;
-    const contractName = activeFile.name;
-    void Promise.resolve().then(() => loadContractMethods(contractName));
-  }, [activeFile, loadContractMethods, networkUrl]);
 
   // ── Simulate ───────────────────────────────────────────────
 
   const simulateCall = useCallback(
-    async (contract: string, func: string, kwargs: Record<string, unknown>) => {
+    async (func: string, kwargs: Record<string, unknown>) => {
+      if (!explorer.file || !explorerChain) return null;
+      const contract = explorer.file.name;
       if (!walletAccount) {
         log("error", "Connect wallet first");
         return null;
       }
       setSimulating(true);
       try {
+        await rpc.requireChainId(explorerChain.chainId);
         log("info", `Simulating ${contract}.${func}(${JSON.stringify(kwargs)})...`);
         const result = await rpc.simulate({
           sender: walletAccount,
@@ -311,6 +263,7 @@ export function useIDE() {
           function: func,
           kwargs,
         });
+        await rpc.requireChainId(explorerChain.chainId);
         if (result.success) {
           log("success", `Simulation OK — ${result.chiUsed} chi used`);
           if (result.result !== null && result.result !== undefined) {
@@ -327,7 +280,7 @@ export function useIDE() {
         setSimulating(false);
       }
     },
-    [walletAccount, log, rpc]
+    [explorer.file, explorerChain, walletAccount, log, rpc]
   );
 
   // ── Deploy ─────────────────────────────────────────────────
@@ -368,7 +321,9 @@ export function useIDE() {
   // ── Execute function on-chain ──────────────────────────────
 
   const executeFunction = useCallback(
-    async (contract: string, func: string, kwargs: Record<string, unknown>, chi?: number) => {
+    async (func: string, kwargs: Record<string, unknown>, chi?: number) => {
+      if (!explorer.file || !explorerChain) return;
+      const contract = explorer.file.name;
       if (!walletAccount) {
         log("error", "Connect wallet first");
         return;
@@ -384,6 +339,7 @@ export function useIDE() {
 
         const result = await executeContractCall({
           rpc,
+          expectedChainId: explorerChain.chainId,
           sender: walletAccount,
           contract,
           function: func,
@@ -401,7 +357,7 @@ export function useIDE() {
         setExecuting(false);
       }
     },
-    [walletAccount, log, rpc]
+    [explorer.file, explorerChain, walletAccount, log, rpc]
   );
 
   // ── Query state ────────────────────────────────────────────
@@ -410,14 +366,14 @@ export function useIDE() {
     async (key: string) => {
       try {
         const result = await rpc.getState(key);
-        log("result", `${key} = ${displayValue(result)}`);
+        log("result", `[${networkUrl}] ${key} = ${displayValue(result)}`);
         return result;
       } catch (e) {
         log("error", `Query failed: ${e instanceof Error ? e.message : String(e)}`);
         return null;
       }
     },
-    [log, rpc]
+    [log, networkUrl, rpc]
   );
 
   const checkCurrentFile = useCallback(async () => {
@@ -479,11 +435,8 @@ export function useIDE() {
     changeNetwork,
 
     // Explorer
-    explorerContract,
-    loadedMethods,
-    loadedVars,
+    explorer,
     loadContractFromChain,
-    loadContractMethods,
 
     // Actions
     simulateCall,

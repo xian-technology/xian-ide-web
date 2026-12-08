@@ -54,6 +54,12 @@ injected provider to deploy contracts and execute signed contract calls.
 The wallet must support sender binding so a signed call uses the account
 shown in the IDE and used for simulation.
 
+When you load a contract from a node, its source stays in a read-only tab with
+the original chain label and RPC endpoint. The explorer uses that tab only
+when the selected endpoint and chain ID match. Choose **Reopen on selected
+network** to load a separate tab. Previously saved source with no origin
+remains readable and can be reopened the same way.
+
 ## Principles
 
 - **Browser-native authoring.** The full author loop — edit, check,

@@ -54,6 +54,13 @@ describe("signing chain id", () => {
     await expect(rpc.requireChainId()).resolves.toBe("xian-local-1");
   });
 
+  it("rejects a node reporting a different chain than the open contract", async () => {
+    vi.spyOn(XianClient.prototype, "getStatus").mockResolvedValue({
+      result: { node_info: { network: "second" } },
+    });
+    await expect(rpc.requireChainId("first")).rejects.toThrow("Reopen the contract on this network");
+  });
+
   it.each([
     ["no node info", { result: {} }],
     ["a non-string network", { result: { node_info: { network: 7 } } }],
@@ -84,7 +91,7 @@ describe("signing chain id", () => {
       kwargs: {},
       sendCall,
     });
-    await expect(new IdeRpc(secondUrl).checkConnection()).resolves.toBe(true);
+    await expect(new IdeRpc(secondUrl).requireChainId()).resolves.toBe("second");
     firstStatus.resolve({ result: { node_info: { network: "first" } } });
 
     await expect(pending).resolves.toEqual({ txHash: "abc123" });

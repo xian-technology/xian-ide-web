@@ -57,7 +57,8 @@ export type SimulateCall = (request: {
 }) => Promise<{ success: boolean; chiUsed: number; error?: string }>;
 
 export interface ExecuteContractCallOptions {
-  rpc: { requireChainId(): Promise<string>; simulate: SimulateCall };
+  rpc: { requireChainId(expectedChainId?: string): Promise<string>; simulate: SimulateCall };
+  expectedChainId?: string;
   sender: string;
   contract: string;
   function: string;
@@ -74,7 +75,7 @@ export interface ExecuteContractCallOptions {
  */
 export async function executeContractCall(options: ExecuteContractCallOptions): Promise<unknown> {
   const { rpc } = options;
-  const chainId = await rpc.requireChainId();
+  const chainId = await rpc.requireChainId(options.expectedChainId);
   let chi = options.chi;
   if (!chi) {
     const simulation = await rpc.simulate({
@@ -87,6 +88,7 @@ export async function executeContractCall(options: ExecuteContractCallOptions): 
       throw new Error(`Simulation failed: ${simulation.error || "Unknown error"}`);
     }
     chi = chiToSupply(simulation.chiUsed);
+    if (options.expectedChainId !== undefined) await rpc.requireChainId(chainId);
   }
   return options.sendCall({
     chainId,

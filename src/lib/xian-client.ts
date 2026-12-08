@@ -76,7 +76,7 @@ export class IdeRpc {
     }
   }
 
-  async requireChainId(): Promise<string> {
+  async requireChainId(expectedChainId?: string): Promise<string> {
     const status = await this.client.getStatus();
     const result = status.result;
     const nodeInfo =
@@ -90,15 +90,10 @@ export class IdeRpc {
     if (typeof network !== "string" || !network.trim()) {
       throw new Error("Selected node did not report a chain id; cannot pin the wallet network.");
     }
+    if (expectedChainId !== undefined && network !== expectedChainId) {
+      throw new Error(`Selected node reports ${network}. Reopen the contract on this network.`);
+    }
     return network;
   }
 
-  async checkConnection(): Promise<boolean> {
-    try {
-      await this.client.getStatus();
-      return true;
-    } catch {
-      return false;
-    }
-  }
 }

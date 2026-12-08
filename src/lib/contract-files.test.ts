@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+
+import { restoreContractFiles } from "./contract-files";
+import { sameChainOrigin } from "./network";
+
+const origin = { rpcUrl: "http://127.0.0.1:4261", chainId: "first" };
+const file = { id: "file-id", name: "con_example", code: "# Source", dirty: false };
+
+describe("restoring IDE tabs", () => {
+  it("retains the snapshot source, chain and normalized endpoint", () => {
+    expect(restoreContractFiles([{ ...file, fromChain: true, origin: { ...origin, rpcUrl: ` ${origin.rpcUrl}/ ` } }]))
+      .toEqual([{ ...file, fromChain: true, origin }]);
+  });
+
+  it.each([undefined, null, 1, {}, { ...origin, rpcUrl: " /" }, { ...origin, chainId: " " }])(
+    "preserves source without assigning incomplete provenance (%j)",
+    (missingOrigin) => {
+      expect(restoreContractFiles([{ ...file, fromChain: true, origin: missingOrigin }]))
+        .toEqual([{ ...file, fromChain: true, origin: null }]);
+    },
+  );
+
+  it("preserves explicit drafts and infers the kind only for older entries", () => {
+    const draft = { ...file, name: "draft.s.py" };
+    expect(restoreContractFiles([null, {}, file, { ...file, fromChain: false }, draft])).toEqual([
+      { ...file, fromChain: true, origin: null },
+      { ...file, fromChain: false },
+      { ...draft, fromChain: false },
+    ]);
+  });
+});
+
+describe("matching a snapshot to the selected network", () => {
+  it.each([
+    [origin, { ...origin }, true],
+    [origin, { ...origin, rpcUrl: "http://127.0.0.1:4262" }, false],
+    [origin, { ...origin, chainId: "second" }, false],
+    [null, origin, false],
+    [origin, null, false],
+    [null, null, false],
+  ])("matches both the chain and the endpoint", (snapshot, selection, expected) => {
+    expect(sameChainOrigin(snapshot, selection)).toBe(expected);
+  });
+});

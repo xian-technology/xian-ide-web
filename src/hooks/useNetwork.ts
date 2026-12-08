@@ -1,27 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { DEFAULT_RPC } from "../lib/network";
+import { DEFAULT_RPC, normalizeRpcUrl } from "../lib/network";
 import { IdeRpc } from "../lib/xian-client";
 
 const STORAGE_KEY = "xian-ide-network-url";
 
 function loadNetworkUrl(): string {
   try {
-    return localStorage.getItem(STORAGE_KEY) || DEFAULT_RPC;
+    return normalizeRpcUrl(localStorage.getItem(STORAGE_KEY) ?? "") || DEFAULT_RPC;
   } catch {
     return DEFAULT_RPC;
   }
 }
 
 export function useNetwork(log: (type: "success" | "error", message: string) => void) {
-  const [network, setNetwork] = useState(() => ({ url: loadNetworkUrl(), reportResult: false }));
-  const [onlineNetwork, setOnlineNetwork] = useState<typeof network | null>(null);
-  const { url: networkUrl } = network;
+  const [network, setNetwork] = useState<{ url: string; revision: number; chainId: string | null }>(() => ({
+    url: loadNetworkUrl(),
+    revision: 0,
+    chainId: null,
+  }));
+  const { url: networkUrl, revision, chainId } = network;
   const rpc = useMemo(() => new IdeRpc(networkUrl), [networkUrl]);
+  const networkOrigin = chainId === null ? null : { rpcUrl: networkUrl, chainId };
 
   const changeNetwork = useCallback((url: string) => {
-    setNetwork({ url, reportResult: true });
+    setNetwork((current) => ({ url: normalizeRpcUrl(url), revision: current.revision + 1, chainId: null }));
   }, []);
+
+  const recordChainId = useCallback((observedChainId: string) => {
+    setNetwork((current) => current.revision === revision && current.chainId !== observedChainId
+      ? { ...current, chainId: observedChainId }
+      : current);
+  }, [revision]);
 
   useEffect(() => {
     try {
@@ -31,18 +41,20 @@ export function useNetwork(log: (type: "success" | "error", message: string) => 
 
   useEffect(() => {
     let active = true;
-    const { url, reportResult } = network;
-    void rpc.checkConnection().then((online) => {
+    void rpc.requireChainId().then((observedChainId) => {
       if (!active) return;
-      setOnlineNetwork(online ? network : null);
-      if (reportResult) {
-        log(online ? "success" : "error", online ? `Connected to ${url}` : `Cannot reach ${url}`);
-      }
+      setNetwork((current) => current.revision === revision && current.chainId === null
+        ? { ...current, chainId: observedChainId }
+        : current);
+      if (revision !== 0) log("success", `Connected to ${networkUrl}`);
+    }).catch(() => {
+      if (!active) return;
+      if (revision !== 0) log("error", `Cannot reach ${networkUrl}`);
     });
     return () => {
       active = false;
     };
-  }, [network, log, rpc]);
+  }, [revision, networkUrl, log, rpc]);
 
-  return { rpc, networkUrl, networkOnline: onlineNetwork === network, changeNetwork };
+  return { rpc, networkUrl, networkOrigin, networkOnline: networkOrigin !== null, changeNetwork, recordChainId };
 }

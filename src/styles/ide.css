@@ -399,6 +399,26 @@ button {
   color: var(--fg);
 }
 
+.file-network {
+  color: var(--info);
+  font-size: 11px;
+}
+
+.file-item-label .file-network {
+  margin-left: 6px;
+}
+
+.snapshot-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 12px;
+}
+
 .editor-tab-close {
   display: inline-flex;
   align-items: center;

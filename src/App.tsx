@@ -381,8 +381,8 @@ export default function App() {
   );
 
   const setMethodArg = useCallback(
-    (contract: string, method: string, arg: string, value: string) => {
-      setMethodArgs((prev) => withMethodArgInput(prev, contract, method, arg, value));
+    (tabId: string, method: string, arg: string, value: string) => {
+      setMethodArgs((prev) => withMethodArgInput(prev, tabId, method, arg, value));
     },
     []
   );
@@ -392,20 +392,20 @@ export default function App() {
     () => (ide.activeFile ? contractNameFromFileName(ide.activeFile.name) : ""),
     [ide.activeFile]
   );
-  const activeFileFromChain = ide.activeFile?.fromChain === true;
-  const activeChainContractName = activeFileFromChain ? ide.activeFile?.name ?? "" : "";
+  const activeSnapshot = ide.activeFile?.fromChain ? ide.activeFile : null;
+  const activeFileFromChain = activeSnapshot !== null;
+  const activeChainContractName = activeSnapshot?.name ?? "";
+  const activeChainFileId = activeSnapshot?.id ?? "";
 
   const buildKwargs = useCallback(
     (m: ContractMethod): KwargsBuildResult =>
-      buildMethodKwargs(methodArgs, activeChainContractName, m),
-    [methodArgs, activeChainContractName]
+      buildMethodKwargs(methodArgs, activeChainFileId, m),
+    [methodArgs, activeChainFileId]
   );
 
-  const interactContractVisible = Boolean(
-    activeChainContractName && ide.explorerContract === activeChainContractName
-  );
-  const interactMethods = interactContractVisible ? ide.loadedMethods : [];
-  const interactVars = interactContractVisible ? ide.loadedVars : [];
+  const interactContractVisible = ide.explorer.data !== null;
+  const interactMethods = ide.explorer.data?.methods ?? [];
+  const interactVars = ide.explorer.data?.variables ?? [];
 
   const canDeployActiveFile = Boolean(
     ide.activeFile &&
@@ -488,7 +488,7 @@ export default function App() {
                   className={`file-item ${ide.activeFileId === f.id ? "active" : ""} ${
                     f.fromChain ? "file-item-chain" : "file-item-draft"
                   } ${draggingFileId === f.id ? "dragging" : ""} ${dropClass}`}
-                  title={f.fromChain ? "Loaded from chain" : "Draft contract"}
+                  title={f.fromChain ? f.origin?.rpcUrl ?? "Network unknown" : "Draft contract"}
                   onClick={() => ide.setActiveFileId(f.id)}
                   onDoubleClick={(e) => {
                     e.preventDefault();
@@ -566,6 +566,7 @@ export default function App() {
                     ) : (
                       <span className="file-item-label" title={f.name}>
                         {f.name}
+                        {f.fromChain && <small className="file-network">{f.origin?.chainId ?? "Unknown network"}</small>}
                       </span>
                     )}
                     {f.dirty && (
@@ -730,7 +731,7 @@ export default function App() {
             className={`editor-tab ${ide.activeFileId === f.id ? "active" : ""} ${
               f.fromChain ? "editor-tab-chain" : "editor-tab-draft"
             }`}
-            title={f.fromChain ? "Loaded from chain" : "Draft contract"}
+            title={f.fromChain ? f.origin?.rpcUrl ?? "Network unknown" : "Draft contract"}
             onClick={() => ide.setActiveFileId(f.id)}
           >
             {f.fromChain ? (
@@ -746,6 +747,7 @@ export default function App() {
               />
             )}
             {f.name}
+            {f.fromChain && <small className="file-network">{f.origin?.chainId ?? "Unknown network"}</small>}
             <span
               className="editor-tab-close"
               role="button"
@@ -758,6 +760,21 @@ export default function App() {
           </div>
         ))}
       </div>
+
+      {activeSnapshot && !ide.explorer.file && (
+        <div className="snapshot-notice">
+          <span>{activeSnapshot.origin
+            ? "Read-only snapshot. Connect to its original network to interact."
+            : "Read-only snapshot from an unknown network."}</span>
+          <button
+            className="ide-btn ide-btn-secondary ide-btn-sm"
+            disabled={!ide.networkOnline}
+            onClick={() => ide.loadContractFromChain(activeChainContractName)}
+          >
+            Reopen on selected network
+          </button>
+        </div>
+      )}
 
       <div className="editor-area">
         {ide.activeFile ? (
@@ -879,9 +896,9 @@ export default function App() {
                         <input
                           className="method-arg-input"
                           placeholder={a.type}
-                          value={methodArgInput(methodArgs, activeChainContractName, m.name, a.name)}
+                          value={methodArgInput(methodArgs, activeChainFileId, m.name, a.name)}
                           onChange={(e) =>
-                            setMethodArg(activeChainContractName, m.name, a.name, e.target.value)
+                            setMethodArg(activeChainFileId, m.name, a.name, e.target.value)
                           }
                           aria-label={`${m.name} argument ${a.name}`}
                         />
@@ -900,7 +917,7 @@ export default function App() {
                         setBottomTab("console");
                         return;
                       }
-                      ide.simulateCall(activeChainContractName, m.name, built.kwargs);
+                      ide.simulateCall(m.name, built.kwargs);
                     }}
                   >
                     <Play size={11} /> {ide.simulating ? "Simulating..." : "Simulate"}
@@ -915,7 +932,7 @@ export default function App() {
                         setBottomTab("console");
                         return;
                       }
-                      ide.executeFunction(activeChainContractName, m.name, built.kwargs);
+                      ide.executeFunction(m.name, built.kwargs);
                     }}
                   >
                     <Send size={11} /> {ide.executing ? "Executing..." : "Execute"}

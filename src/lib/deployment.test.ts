@@ -78,6 +78,24 @@ describe("contract execution", () => {
 
   const rpc = (simulate: SimulateCall) => ({ requireChainId: async () => "xian-local", simulate });
 
+  it("does not ask the wallet to sign after the snapshot's RPC changed chains", async () => {
+    const requireChainId = vi.fn<(expectedChainId?: string) => Promise<string>>()
+      .mockResolvedValueOnce("xian-local")
+      .mockRejectedValueOnce(new Error("Reopen the contract on this network"));
+    const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 1_000 }));
+    const sendCall = vi.fn<WalletSendCall>();
+
+    await expect(executeContractCall({
+      ...call,
+      expectedChainId: "xian-local",
+      rpc: { requireChainId, simulate },
+      sendCall,
+    })).rejects.toThrow("Reopen the contract on this network");
+    expect(requireChainId.mock.calls).toEqual([["xian-local"], ["xian-local"]]);
+    expect(simulate).toHaveBeenCalledOnce();
+    expect(sendCall).not.toHaveBeenCalled();
+  });
+
   it("supplies the simulated cost plus the 2-chi margin", async () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 1_000 }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({ txHash: "abc123" }));
