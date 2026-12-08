@@ -31,7 +31,7 @@ type MockWindow = Window & {
 
 function installProvider(
   outcome: Record<string, unknown> = {
-    submitted: true, accepted: true, finalized: true, receipt: { success: true }
+    submitted: true, admission: "accepted", finalized: true, receipt: { success: true }
   },
   expectedSender?: boolean
 ) {
@@ -161,12 +161,16 @@ describe("wallet sendCall bridge", () => {
   });
 
   it.each([
-    ["fails on-chain", { submitted: true, accepted: true, finalized: true,
+    ["fails on-chain", { submitted: true, admission: "accepted", finalized: true,
       receipt: { success: false, message: "AssertionError: Insufficient funds" } },
       "Insufficient funds"],
-    ["is rejected by CheckTx", { submitted: true, accepted: false, finalized: false,
+    ["is rejected by CheckTx", { submitted: true, admission: "rejected", finalized: false,
       message: "Invalid nonce" }, "Invalid nonce"],
-    ["runs out of chi after the state changed", { submitted: true, accepted: true, finalized: true,
+    ["is refused by a full mempool", { submitted: false, admission: "unknown", finalized: false,
+      message: "Mempool full" }, "Mempool full"],
+    ["has no execution receipt", { submitted: true, admission: "accepted", finalized: true },
+      "execution receipt was unavailable"],
+    ["runs out of chi after the state changed", { submitted: true, admission: "accepted", finalized: true,
       receipt: { success: false, message: "'Out of chi.'" } },
       OUT_OF_CHI_MESSAGE],
   ])("rejects a call that %s", async (_label, outcome, message) => {

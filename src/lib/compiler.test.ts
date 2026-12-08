@@ -201,6 +201,18 @@ describe("WASM compiler integration", () => {
     });
   });
 
+  it("marks the authored parameter even when compiler normalization moves its line", () => {
+    const lines = ["# Header", "", "@export", "def report(", "  amount  : int, /,", "):", "  return amount"];
+    const [diagnostic] = diagnoseContract("con_sample", lines.join("\n"));
+    expect(toEditorDiagnostic(diagnostic!, lines)).toMatchObject({
+      code: "xian.ir.lowering_error",
+      line: 5,
+      col: 3,
+      endLine: 5,
+      endCol: 16,
+    });
+  });
+
   it("places compiler diagnostics without a range at the first position", () => {
     const marker = toEditorDiagnostic({ severity: "warning", code: "W1", message: "warning" }, []);
     expect(marker).toMatchObject({ severity: "warning", line: 1, col: 1, endLine: 1, endCol: 1 });
