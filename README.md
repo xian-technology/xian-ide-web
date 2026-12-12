@@ -51,6 +51,8 @@ arguments preserve their source digits when constructing wallet requests.
 
 Open the printed URL in a browser. Connect a Xian wallet through the
 injected provider to deploy contracts and execute signed contract calls.
+The **Deploy Contract** name starts with the draft's filename stem. You can
+edit the deployment name without renaming the draft.
 The wallet must support sender binding so a signed call uses the account
 shown in the IDE and used for simulation.
 

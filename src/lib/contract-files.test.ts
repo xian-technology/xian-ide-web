@@ -28,6 +28,21 @@ describe("restoring IDE tabs", () => {
       { ...draft, fromChain: false },
     ]);
   });
+
+  it("restores a draft's deployment name independently of its filename", () => {
+    const draft = { ...file, name: "token.py", fromChain: false };
+    expect(restoreContractFiles([
+      { ...draft, deploymentName: "con_custom_token" },
+      { ...draft, deploymentName: "" },
+      { ...draft, deploymentName: 123 },
+      { ...file, fromChain: true, origin, deploymentName: "ignored" },
+    ])).toEqual([
+      { ...draft, deploymentName: "con_custom_token" },
+      { ...draft, deploymentName: "" },
+      draft,
+      { ...file, fromChain: true, origin },
+    ]);
+  });
 });
 
 describe("matching a snapshot to the selected network", () => {

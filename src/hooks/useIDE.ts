@@ -147,6 +147,12 @@ export function useIDE() {
     );
   }, []);
 
+  const updateDeploymentName = useCallback((id: string, deploymentName: string) => {
+    setFiles((prev) => prev.map((file) => (
+      file.id === id && !file.fromChain ? { ...file, deploymentName } : file
+    )));
+  }, []);
+
   const reorderFile = useCallback(
     (sourceId: string, targetId: string, placement: FilePlacement) => {
       if (sourceId === targetId) return;
@@ -417,6 +423,7 @@ export function useIDE() {
     createFile,
     updateFileCode,
     renameFile,
+    updateDeploymentName,
     reorderFile,
     closeFile,
     markFileSaved,

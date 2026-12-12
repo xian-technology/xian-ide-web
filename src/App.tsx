@@ -18,6 +18,7 @@ import {
 } from "./lib/contract-args";
 import { deploymentArguments, deploymentConstructor } from "./lib/deployment";
 import { compilerErrorMessage } from "./lib/compiler";
+import type { ContractFile } from "./lib/contract-files";
 import { TEMPLATES } from "./lib/contract-templates";
 import { NETWORK_PRESETS } from "./lib/network";
 import "./styles/ide.css";
@@ -96,6 +97,10 @@ function handleEditorWillMount(monaco: Monaco) {
 
 function contractNameFromFileName(name: string): string {
   return name.replace(/\.s\.py$/i, "").replace(/\.py$/i, "").trim();
+}
+
+function deploymentNameForFile(file: ContractFile): string {
+  return (file.fromChain ? undefined : file.deploymentName) ?? contractNameFromFileName(file.name);
 }
 
 function normalizeDraftFileName(value: string): string | null {
@@ -239,8 +244,8 @@ export default function App() {
     const file = current.activeFile;
     if (!file) { current.log("error", "No file open"); return; }
     if (file.fromChain) { current.log("error", "Loaded chain contracts are read-only"); return; }
-    const name = contractNameFromFileName(file.name);
-    if (!name) { current.log("error", "Rename the file before deploying"); return; }
+    const name = deploymentNameForFile(file).trim();
+    if (!name) { current.log("error", "Enter a contract name before deploying"); return; }
     if (!current.walletAccount) { current.log("error", "Connect wallet first"); return; }
     if (!current.networkOrigin) { current.log("error", "Connect to the deployment network first"); return; }
     if (current.deploying) return;
@@ -425,10 +430,8 @@ export default function App() {
   );
 
   const dirtyCount = useMemo(() => ide.files.filter((f) => f.dirty).length, [ide.files]);
-  const activeContractName = useMemo(
-    () => (ide.activeFile ? contractNameFromFileName(ide.activeFile.name) : ""),
-    [ide.activeFile]
-  );
+  const activeContractName = ide.activeFile ? deploymentNameForFile(ide.activeFile) : "";
+  const activeDeploymentName = activeContractName.trim();
   const activeSnapshot = ide.activeFile?.fromChain ? ide.activeFile : null;
   const activeFileFromChain = activeSnapshot !== null;
   const activeChainContractName = activeSnapshot?.name ?? "";
@@ -447,12 +450,12 @@ export default function App() {
   const canDeployActiveFile = Boolean(
     ide.activeFile &&
     !activeFileFromChain &&
-    activeContractName &&
+    activeDeploymentName &&
     !ide.deploying
   );
   const deploymentStale = deployment !== null && (
     deployment.fileId !== ide.activeFile?.id || deployment.source !== ide.activeFile?.code ||
-    deployment.name !== activeContractName || deployment.networkUrl !== ide.networkUrl ||
+    deployment.name !== activeDeploymentName || deployment.networkUrl !== ide.networkUrl ||
     deployment.chainId !== ide.networkOrigin?.chainId ||
     deployment.account !== ide.walletAccount
   );
@@ -732,8 +735,12 @@ export default function App() {
                 className="ide-input ide-input-mono"
                 placeholder="contract_name"
                 value={activeContractName}
-                readOnly
-                aria-label="Deploy contract name from file name"
+                disabled={!ide.activeFile || ide.deploying}
+                readOnly={activeFileFromChain}
+                onChange={(event) => {
+                  if (ide.activeFile) ide.updateDeploymentName(ide.activeFile.id, event.target.value);
+                }}
+                aria-label="Deploy contract name"
               />
               <button
                 className="ide-btn ide-btn-primary ide-btn-sm sidebar-action"

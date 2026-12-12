@@ -12,7 +12,10 @@ export interface ChainContractFile extends EditorFile {
   origin: ChainOrigin | null;
 }
 
-export type ContractFile = ChainContractFile | (EditorFile & { fromChain: false });
+export type ContractFile = ChainContractFile | (EditorFile & {
+  fromChain: false;
+  deploymentName?: string;
+});
 
 function restoreOrigin(origin: unknown): ChainOrigin | null {
   if (!origin || typeof origin !== "object") return null;
@@ -24,11 +27,16 @@ function restoreOrigin(origin: unknown): ChainOrigin | null {
 
 function restoreFile(value: unknown): ContractFile | null {
   if (!value || typeof value !== "object") return null;
-  const { id, name, code, fromChain, origin } = value as Record<string, unknown>;
+  const { id, name, code, fromChain, origin, deploymentName } = value as Record<string, unknown>;
   if (typeof id !== "string" || typeof name !== "string" || typeof code !== "string") return null;
   const file = { id, name, code, dirty: false };
   const snapshot = fromChain === true || (fromChain !== false && !name.toLowerCase().endsWith(".py"));
-  return snapshot ? { ...file, fromChain: true, origin: restoreOrigin(origin) } : { ...file, fromChain: false };
+  if (snapshot) return { ...file, fromChain: true, origin: restoreOrigin(origin) };
+  return {
+    ...file,
+    fromChain: false,
+    ...(typeof deploymentName === "string" ? { deploymentName } : {}),
+  };
 }
 
 export function restoreContractFiles(value: unknown): ContractFile[] {
