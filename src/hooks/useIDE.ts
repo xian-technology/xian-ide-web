@@ -404,7 +404,8 @@ export function useIDE() {
             : "";
           log(diagnostic.severity === "warning" ? "info" : "error", `[${diagnostic.code}]${loc} ${diagnostic.message}`);
         }
-        log("error", `Compiler: ${editorDiagnostics.length} diagnostic(s)`);
+        const hasErrors = editorDiagnostics.some((diagnostic) => diagnostic.severity === "error");
+        log(hasErrors ? "error" : "info", `Compiler: ${editorDiagnostics.length} diagnostic(s)`);
         setDiagnosticsByFile((prev) => ({ ...prev, [fileId]: editorDiagnostics }));
       }
     } catch (e) {
