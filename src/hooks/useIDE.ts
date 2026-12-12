@@ -286,7 +286,7 @@ export function useIDE() {
   // ── Deploy ─────────────────────────────────────────────────
 
   const deployContract = useCallback(
-    async (name: string, code: string) => {
+    async (name: string, code: string, expectedChainId: string, constructorArgs?: Record<string, unknown>) => {
       if (!walletAccount) {
         log("error", "Connect wallet first");
         return;
@@ -300,13 +300,15 @@ export function useIDE() {
       try {
         log("info", `Submitting ${name} source...`);
         const result = await deployContractSource({
-          chainId: await rpc.requireChainId(),
+          chainId: await rpc.requireChainId(expectedChainId),
           expectedSender: walletAccount,
           name,
           source: code,
+          constructorArgs,
           sendCall: wallet.sendCall,
         });
-        log("success", `${name} submitted`);
+        if (result.status === "pending") log("info", `${name} deployment pending (${result.txHash})`);
+        else log("success", `${name} deployed`);
         log("result", displayValue(result, 2));
       } catch (e) {
         log("error", `Deploy failed: ${compilerErrorMessage(e)}`);
@@ -348,7 +350,8 @@ export function useIDE() {
           sendCall: wallet.sendCall,
         });
 
-        log("success", `${contract}.${func}() executed`);
+        if (result.status === "pending") log("info", `${contract}.${func}() pending (${result.txHash})`);
+        else log("success", `${contract}.${func}() executed`);
         log("result", displayValue(result, 2));
       } catch (e) {
         log("error", `Execute failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -431,6 +434,7 @@ export function useIDE() {
 
     // Network
     networkUrl,
+    networkOrigin,
     networkOnline,
     changeNetwork,
 

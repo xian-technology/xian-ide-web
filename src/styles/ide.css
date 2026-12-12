@@ -1049,3 +1049,15 @@ button {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.ide-constructor-dialog {
+  top: 80px;
+  max-height: calc(100dvh - 96px);
+  margin: 0 auto;
+  padding: 0;
+  color: var(--fg);
+}
+
+.ide-constructor-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}

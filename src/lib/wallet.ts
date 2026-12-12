@@ -26,9 +26,8 @@ export type { WalletInfo };
 
 /**
  * Submit a contract call through the injected wallet, bound to the IDE's
- * chain and account. Resolves only once the transaction executed
- * successfully: the provider itself resolves on CheckTx rejection and on
- * failed execution, so those outcomes are turned into errors here.
+ * chain and account. Preserve the hash if confirmation is pending, and
+ * surface definite rejection or failed execution as errors.
  */
 export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promise<SendCallResult> {
   const wallet = getInjectedWallet();
@@ -39,6 +38,6 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
     chi === undefined ? intent : { ...intent, chiSupplied: chi },
     { mode: "checktx", waitForTx: true }
   ) as SendCallResult;
-  assertSendCallSucceeded(result);
+  if (result.status !== "pending" || !result.txHash) assertSendCallSucceeded(result);
   return result;
 }

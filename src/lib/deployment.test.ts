@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { deployContractSource, executeContractCall } from "./deployment";
+import { deploymentArguments, deploymentConstructor, deployContractSource, executeContractCall } from "./deployment";
 import type { SimulateCall, WalletSendCall } from "./deployment";
 
 const COUNTER_SOURCE = `
@@ -18,6 +18,40 @@ def get():
 `;
 
 describe("contract deployment", () => {
+  it("uses the compiled constructor for validation and sends exact V2 values", async () => {
+    const source = `
+stored = Variable()
+
+@construct
+def seed(start: int, rate: decimal, enabled: bool = True):
+    stored.set((start, rate, enabled))
+
+@export
+def get():
+    return stored.get()
+`;
+    const method = deploymentConstructor("con_exact", source);
+    if (!method) throw new Error("Missing compiled constructor");
+    expect(deploymentArguments(method, { start: "1.5" })).toEqual({
+      ok: false, errors: { start: expect.any(String), rate: "Enter a value." },
+    });
+    const result = deploymentArguments(method, {
+      start: "9007199254740993", rate: "0.000000000000000000000000000001",
+    });
+    if (!result.ok) throw new Error("Expected valid constructor arguments");
+    const sendCall = vi.fn<WalletSendCall>(async () => ({}));
+    await deployContractSource({
+      chainId: "xian-local", expectedSender: "alice", name: "con_exact", source,
+      constructorArgs: result.args, sendCall,
+    });
+    expect(sendCall.mock.calls[0]?.[0].kwargs).toEqual({
+      name: "con_exact", code: source, constructor_args: {
+        start: { __big_int__: "9007199254740993" },
+        rate: { __fixed__: "0.000000000000000000000000000001" },
+      },
+    });
+  });
+
   it("submits source through the wallet provider", async () => {
     const sendCall = vi.fn<WalletSendCall>(async () => ({ txHash: "abc123" }));
 

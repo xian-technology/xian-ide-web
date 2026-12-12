@@ -1,4 +1,22 @@
 import { chiToSupply } from "@xian-tech/client";
+import {
+  buildKwargs, readContractMethods, stringifyJson, type ContractMethod, type FieldValues,
+} from "@xian-tech/types/contract-arguments";
+import { compileContractArtifacts } from "./compiler";
+
+export function deploymentConstructor(name: string, source: string): ContractMethod | null {
+  const { vm_ir_json } = compileContractArtifacts(name, source);
+  if (!vm_ir_json) throw new Error("Compiler returned no contract IR");
+  return readContractMethods(vm_ir_json).constructor;
+}
+
+export function deploymentArguments(method: ContractMethod, values: FieldValues):
+  | { ok: true; args: Record<string, unknown> }
+  | { ok: false; errors: Record<string, string> } {
+  const result = buildKwargs(method, values);
+  if (!result.ok) return result;
+  return { ok: true, args: JSON.parse(stringifyJson(result.kwargs)) as Record<string, unknown> };
+}
 
 export interface WalletSendCallRequest {
   chainId: string;
@@ -9,25 +27,23 @@ export interface WalletSendCallRequest {
   chi?: number;
 }
 
-export type WalletSendCall = (payload: WalletSendCallRequest) => Promise<unknown>;
+export type WalletSendCall<Result = unknown> = (payload: WalletSendCallRequest) => Promise<Result>;
 
-export interface DeployContractSourceOptions {
+export interface DeployContractSourceOptions<Result> {
   /** Chain the IDE reads from; the wallet refuses to sign for another chain. */
   chainId: string;
   expectedSender: string;
   name: string;
   source: string;
   constructorArgs?: Record<string, unknown>;
-  sendCall: WalletSendCall;
+  sendCall: WalletSendCall<Result>;
 }
 
 function hasConstructorArgs(args: Record<string, unknown> | undefined): boolean {
   return args !== undefined && Object.keys(args).length > 0;
 }
 
-export async function deployContractSource(
-  options: DeployContractSourceOptions
-): Promise<unknown> {
+export async function deployContractSource<Result>(options: DeployContractSourceOptions<Result>): Promise<Result> {
   if (typeof options.source !== "string" || options.source.length === 0) {
     throw new Error("contract source must be a non-empty string");
   }
@@ -56,7 +72,7 @@ export type SimulateCall = (request: {
   kwargs: Record<string, unknown>;
 }) => Promise<{ success: boolean; chiUsed: number; error?: string }>;
 
-export interface ExecuteContractCallOptions {
+export interface ExecuteContractCallOptions<Result> {
   rpc: { requireChainId(expectedChainId?: string): Promise<string>; simulate: SimulateCall };
   expectedChainId?: string;
   sender: string;
@@ -65,7 +81,7 @@ export interface ExecuteContractCallOptions {
   kwargs: Record<string, unknown>;
   /** Explicit chi budget; without one the call is simulated first. */
   chi?: number;
-  sendCall: WalletSendCall;
+  sendCall: WalletSendCall<Result>;
 }
 
 /**
@@ -73,7 +89,7 @@ export interface ExecuteContractCallOptions {
  * a passing one supplies its simulated cost plus the SDK's fixed margin
  * (`chiToSupply`), which absorbs a transaction landing in between.
  */
-export async function executeContractCall(options: ExecuteContractCallOptions): Promise<unknown> {
+export async function executeContractCall<Result>(options: ExecuteContractCallOptions<Result>): Promise<Result> {
   const { rpc } = options;
   const chainId = await rpc.requireChainId(options.expectedChainId);
   let chi = options.chi;

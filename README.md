@@ -70,7 +70,8 @@ remains readable and can be reopened the same way.
 - **Deployment submits source.** The IDE submits contract source to
   `submission.submit_contract` and lets the wallet client estimate chi unless
   an explicit chi value is supplied by the caller. Nodes compile submitted
-  source and persist canonical IR.
+  source and persist canonical IR. The editor shortcut and sidebar both open
+  the typed constructor form when the compiled contract takes arguments.
 - **Compiler diagnostics are shared.** The Rust/WASM compiler package is the
   same compiler core used by the IDE, JS SDK, Python SDK, and CLI. The IDE
   renders the compiler's structured diagnostics directly in Monaco. The

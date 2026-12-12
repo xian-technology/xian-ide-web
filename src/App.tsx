@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
+import { fieldValue, type ContractMethod as ConstructorMethod, type FieldValues } from "@xian-tech/types/contract-arguments";
 import Editor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import {
@@ -15,6 +16,8 @@ import {
   type KwargsBuildResult,
   type MethodArgInputs,
 } from "./lib/contract-args";
+import { deploymentArguments, deploymentConstructor } from "./lib/deployment";
+import { compilerErrorMessage } from "./lib/compiler";
 import { TEMPLATES } from "./lib/contract-templates";
 import { NETWORK_PRESETS } from "./lib/network";
 import "./styles/ide.css";
@@ -110,6 +113,12 @@ function getDropPlacement(e: React.DragEvent<HTMLElement>): FileDropPlacement {
 
 export default function App() {
   const ide = useIDE();
+  const [deployment, setDeployment] = useState<{
+    fileId: string; name: string; source: string; networkUrl: string;
+    chainId: string; account: string; method: ConstructorMethod;
+  } | null>(null);
+  const [constructorValues, setConstructorValues] = useState<FieldValues>({});
+  const [constructorErrors, setConstructorErrors] = useState<Record<string, string>>({});
   const [bottomTab, setBottomTab] = useState<"console" | "interact">("console");
   const [showNetworkModal, setShowNetworkModal] = useState(false);
   const [networkInput, setNetworkInput] = useState(ide.networkUrl);
@@ -125,6 +134,7 @@ export default function App() {
     placement: FileDropPlacement;
   } | null>(null);
 
+  const deploymentDialogRef = useRef<HTMLDialogElement>(null);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
   const ideRef = useRef(ide);
@@ -224,6 +234,34 @@ export default function App() {
     );
   }, [ide.diagnostics, ide.activeFileId]);
 
+  const beginDeployment = useCallback(() => {
+    const current = ideRef.current;
+    const file = current.activeFile;
+    if (!file) { current.log("error", "No file open"); return; }
+    if (file.fromChain) { current.log("error", "Loaded chain contracts are read-only"); return; }
+    const name = contractNameFromFileName(file.name);
+    if (!name) { current.log("error", "Rename the file before deploying"); return; }
+    if (!current.walletAccount) { current.log("error", "Connect wallet first"); return; }
+    if (!current.networkOrigin) { current.log("error", "Connect to the deployment network first"); return; }
+    if (current.deploying) return;
+    try {
+      const method = deploymentConstructor(name, file.code);
+      if (!method?.params.length) {
+        void current.deployContract(name, file.code, current.networkOrigin.chainId);
+        return;
+      }
+      setConstructorValues({});
+      setConstructorErrors({});
+      setDeployment({
+        fileId: file.id, name, source: file.code,
+        networkUrl: current.networkUrl, chainId: current.networkOrigin.chainId,
+        account: current.walletAccount, method,
+      });
+    } catch (error) {
+      current.log("error", `Deploy failed: ${compilerErrorMessage(error)}`);
+    }
+  }, []);
+
   // Editor mount
   const handleEditorMount = useCallback(
     (editorInstance: editor.IStandaloneCodeEditor, monaco: Monaco) => {
@@ -234,15 +272,7 @@ export default function App() {
         id: "xian.deploy",
         label: "Xian: Deploy Contract",
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyD],
-        run: () => {
-          const i = ideRef.current;
-          const file = i.activeFile;
-          if (!file) { i.log("error", "No file open"); return; }
-          if (file.fromChain) { i.log("error", "Loaded chain contracts are read-only"); return; }
-          const name = contractNameFromFileName(file.name);
-          if (!name) { i.log("error", "Rename the file before deploying"); return; }
-          i.deployContract(name, file.code);
-        },
+        run: beginDeployment,
       });
 
       editorInstance.addAction({
@@ -276,7 +306,7 @@ export default function App() {
         },
       });
     },
-    []
+    [beginDeployment]
   );
 
   const ensureEditorAndOpenPalette = useCallback(() => {
@@ -309,7 +339,14 @@ export default function App() {
     return () => window.removeEventListener("keydown", handler, true);
   }, [ensureEditorAndOpenPalette]);
 
-  // Escape closes modals
+  useEffect(() => {
+    const dialog = deploymentDialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [deployment]);
+
+  // Escape closes custom modals
   useEffect(() => {
     if (!showNetworkModal && !showTemplateModal) return;
     const onKey = (e: KeyboardEvent) => {
@@ -412,6 +449,12 @@ export default function App() {
     !activeFileFromChain &&
     activeContractName &&
     !ide.deploying
+  );
+  const deploymentStale = deployment !== null && (
+    deployment.fileId !== ide.activeFile?.id || deployment.source !== ide.activeFile?.code ||
+    deployment.name !== activeContractName || deployment.networkUrl !== ide.networkUrl ||
+    deployment.chainId !== ide.networkOrigin?.chainId ||
+    deployment.account !== ide.walletAccount
   );
   const activeEditorPath = ide.activeFile
     ? `xian-ide://files/${ide.activeFile.id}`
@@ -695,11 +738,7 @@ export default function App() {
               <button
                 className="ide-btn ide-btn-primary ide-btn-sm sidebar-action"
                 disabled={!canDeployActiveFile}
-                onClick={() => {
-                  if (ide.activeFile && !activeFileFromChain) {
-                    ide.deployContract(activeContractName, ide.activeFile.code);
-                  }
-                }}
+                onClick={beginDeployment}
                 title={
                   activeFileFromChain
                     ? "Loaded chain contracts are read-only"
@@ -1120,6 +1159,54 @@ export default function App() {
           </span>
         </div>
       </footer>
+
+      {deployment && (
+        <dialog ref={deploymentDialogRef} className="ide-modal ide-constructor-dialog"
+          aria-label="Constructor arguments" onCancel={() => setDeployment(null)}>
+            <div className="ide-modal-header">
+              <span className="ide-modal-title">Deploy {deployment.name}</span>
+              <button type="button" className="ide-btn ide-btn-ghost ide-btn-icon"
+                onClick={() => setDeployment(null)} aria-label="Close">
+                <X size={14} />
+              </button>
+            </div>
+            <form className="ide-modal-body" onSubmit={(event) => {
+              event.preventDefault();
+              if (deploymentStale || ide.deploying) return;
+              const result = deploymentArguments(deployment.method, constructorValues);
+              if (!result.ok) { setConstructorErrors(result.errors); return; }
+              setDeployment(null);
+              void ide.deployContract(deployment.name, deployment.source, deployment.chainId, result.args);
+            }}>
+              {deployment.method.params.map((param) => {
+                const error = fieldValue(constructorErrors, param.name);
+                const id = `constructor-${param.name}`;
+                return (
+                  <div className="field-group" key={param.name}>
+                    <label className="field-label" htmlFor={id}>
+                      {param.name} ({param.annotation ?? param.type}{param.required ? "" : ", optional"})
+                    </label>
+                    <input className="ide-input ide-input-mono" id={id}
+                      value={fieldValue(constructorValues, param.name) ?? ""}
+                      placeholder={param.defaultText ?? undefined}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? `${id}-error` : undefined}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setConstructorValues((values) => ({ ...values, [param.name]: value }));
+                      }}
+                    />
+                    {error && <span id={`${id}-error`} role="alert">{error}</span>}
+                  </div>
+                );
+              })}
+              {deploymentStale && <p role="alert">The file, wallet, or network changed. Reopen deployment to continue.</p>}
+              <button className="ide-btn ide-btn-primary" disabled={deploymentStale || ide.deploying} type="submit">
+                Deploy Contract
+              </button>
+            </form>
+        </dialog>
+      )}
 
       {/* Network modal */}
       {showNetworkModal && (
