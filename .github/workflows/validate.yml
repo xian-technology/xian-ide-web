@@ -24,14 +24,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 431762c021cee448137554a50289665af6f00776
+          ref: d729a279de6c698a296aa2f24b4b77d38eb4a163
           path: xian-contracting
 
       - name: Checkout xian-js
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: c1dfb4018408c5977ccbbc2568b319eb24961002
+          ref: 2e5c88416552776fafcb690b0d8ce2657c5a1250
           path: xian-js
 
       - name: Set up Rust
