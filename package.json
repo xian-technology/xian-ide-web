@@ -5,19 +5,18 @@
   "type": "module",
   "scripts": {
     "build:client": "npm --prefix ../xian-js run build",
-    "predev": "npm run build:client && npm run build:compiler",
+    "predev": "npm run build:client",
     "dev": "vite",
-    "build:compiler": "npm --prefix ../xian-contracting/packages/xian-compiler-core/npm run build",
-    "build": "npm run build:client && npm run build:compiler && tsc -b && vite build",
+    "build": "npm run build:client && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "pretest": "npm run build:client && npm run build:compiler",
+    "pretest": "npm run build:client",
     "test": "vitest run"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "@xian-tech/client": "file:../xian-js/packages/client",
-    "@xian-tech/compiler": "file:../xian-contracting/packages/xian-compiler-core/npm",
+    "@xian-tech/compiler": "0.3.1",
     "@xian-tech/provider": "file:../xian-js/packages/provider",
     "@xian-tech/types": "file:../xian-js/packages/types",
     "@xian-tech/web-kit": "file:../xian-js/packages/web-kit",

@@ -30,15 +30,15 @@ flowchart LR
 
 ## Quick Start
 
-`npm run build:compiler` requires `wasm-pack` and Rust 1.98 or newer on `PATH`.
-Install the `wasm32-unknown-unknown` target for that toolchain.
+Keep `xian-js` next to this checkout. The dev, build and test commands build
+the shared client automatically. npm installs the prebuilt
+`@xian-tech/compiler` WASM package from the registry.
 
 ```bash
-npm install
-npm run build:client   # builds ../xian-js shared client dist
-npm run build:compiler
+npm ci --prefix ../xian-js
+npm ci
 npm run dev          # local dev server
-npm run build        # shared client + compiler + tsc + vite production build
+npm run build        # shared client + tsc + vite production build
 npm run lint         # ESLint
 npm run test         # Vitest integration tests
 npm run preview      # serve the production build locally
@@ -78,7 +78,7 @@ remains readable and can be reopened the same way.
   same compiler core used by the IDE, JS SDK, Python SDK, and CLI. The IDE
   renders the compiler's structured diagnostics directly in Monaco. The
   architecture is tracked in
-  `../xian-contracting/docs/RUST_COMPILER_CORE.md`.
+  [Rust compiler core](https://github.com/xian-technology/xian-contracting/blob/main/docs/RUST_COMPILER_CORE.md).
 - **Wallet via injected provider.** Transaction signing uses
   `@xian-tech/provider`'s injected-wallet discovery and the user's
   installed Xian wallet. The IDE never holds private keys.
@@ -110,16 +110,15 @@ remains readable and can be reopened the same way.
 ## Validation
 
 ```bash
-npm install
-npm run build:client
-npm run build:compiler
+npm ci --prefix ../xian-js
+npm ci
 npm run test
 npm run lint         # ESLint
 npm run build        # tsc -b && vite build (also runs the typecheck)
 ```
 
 The IDE has no server side and no diagnostics service to configure. Functional
-validation is the WASM compiler build, Vitest coverage for
+validation includes Vitest coverage for
 diagnostics/compile/deploy payloads, the Vite production build, and interactive
 testing in a browser with a Xian wallet installed.
 
