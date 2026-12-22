@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { restoreContractFiles } from "./contract-files";
+import { moveFile, restoreContractFiles, type ContractFile } from "./contract-files";
 import { sameChainOrigin } from "./network";
 
 const origin = { rpcUrl: "http://127.0.0.1:4261", chainId: "first" };
@@ -55,5 +55,23 @@ describe("matching a snapshot to the selected network", () => {
     [null, null, false],
   ])("matches both the chain and the endpoint", (snapshot, selection, expected) => {
     expect(sameChainOrigin(snapshot, selection)).toBe(expected);
+  });
+});
+
+describe("moving a file", () => {
+  const files = ["a", "b", "c"].map((id): ContractFile => ({ id, name: `${id}.py`, code: "", fromChain: false }));
+  const order = (...move: [string, string, "before" | "after"]) => moveFile(files, ...move).map(({ id }) => id).join("");
+
+  it("puts it next to the one it was dropped on", () => {
+    expect(order("a", "b", "after")).toBe("bac");
+    expect(order("a", "c", "before")).toBe("bac");
+    expect(order("a", "c", "after")).toBe("bca");
+    expect(order("c", "a", "before")).toBe("cab");
+    expect(order("c", "a", "after")).toBe("acb");
+  });
+
+  it("changes nothing for a file that is not listed", () => {
+    expect(order("x", "a", "before")).toBe("abc");
+    expect(order("a", "x", "after")).toBe("abc");
   });
 });

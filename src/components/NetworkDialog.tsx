@@ -9,6 +9,7 @@ const STATUS_TEXT = { connecting: "Connecting…", offline: "This endpoint does 
 export function NetworkDialog({ ide, onClose }: { ide: IDE; onClose: () => void }) {
   const [url, setUrl] = useState(ide.networkUrl);
   const { networkStatus, networkOrigin } = ide;
+  const selected = normalizeRpcUrl(url) === ide.networkUrl;
   return (
     <Dialog label="Network" onClose={onClose}>
       <form onSubmit={(event) => { event.preventDefault(); ide.changeNetwork(url); }}>
@@ -32,8 +33,8 @@ export function NetworkDialog({ ide, onClose }: { ide: IDE; onClose: () => void 
         <p className="hint">Select the same network in your wallet before you sign.</p>
         <div className="actions">
           <button type="button" className="button" onClick={onClose}>Close</button>
-          <button type="submit" className="button button-ink" disabled={networkStatus === "connecting"}>
-            {normalizeRpcUrl(url) === ide.networkUrl ? "Reconnect" : "Connect"}
+          <button type="submit" className="button button-ink" disabled={selected && networkStatus === "connecting"}>
+            {selected ? "Reconnect" : "Connect"}
           </button>
         </div>
       </form>

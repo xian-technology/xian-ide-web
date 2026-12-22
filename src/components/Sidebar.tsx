@@ -1,9 +1,8 @@
 import { useState, type DragEvent, type KeyboardEvent } from "react";
 import { Cloud, FileCode2, Plus, X } from "lucide-react";
 
-import type { FilePlacement } from "../hooks/useContractFiles";
 import type { IDE } from "../hooks/useIDE";
-import type { ContractFile } from "../lib/contract-files";
+import type { ContractFile, FilePlacement } from "../lib/contract-files";
 import { draftFileName } from "../lib/contract-names";
 import { OpenContractForm } from "./OpenContractForm";
 

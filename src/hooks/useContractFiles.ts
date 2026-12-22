@@ -1,23 +1,14 @@
 import { useCallback } from "react";
 
-import { restoreContractFiles, type ContractFile } from "../lib/contract-files";
+import { moveFile, restoreContractFiles, type ContractFile, type FilePlacement } from "../lib/contract-files";
 import { uniqueFileName } from "../lib/contract-names";
 import { sameChainOrigin, type ChainOrigin } from "../lib/network";
 import { useStoredState } from "./useStoredState";
 
-export type FilePlacement = "before" | "after";
 export interface ClosedFile { file: ContractFile; index: number }
 
 const newId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 const storedId = (stored: unknown) => (typeof stored === "string" ? stored : null);
-
-function moved(files: ContractFile[], sourceId: string, targetId: string, placement: FilePlacement): ContractFile[] {
-  const source = files.find(({ id }) => id === sourceId);
-  const others = files.filter(({ id }) => id !== sourceId);
-  const target = others.findIndex(({ id }) => id === targetId);
-  if (!source || target === -1) return files;
-  return others.toSpliced(placement === "after" ? target + 1 : target, 0, source);
-}
 
 /** The drafts and on-chain snapshots kept in this browser. */
 export function useContractFiles() {
@@ -51,7 +42,7 @@ export function useContractFiles() {
   }, [setFiles]);
 
   const reorderFile = useCallback((sourceId: string, targetId: string, placement: FilePlacement) => {
-    setFiles((current) => moved(current, sourceId, targetId, placement));
+    setFiles((current) => moveFile(current, sourceId, targetId, placement));
   }, [setFiles]);
 
   const closeFile = useCallback((id: string): ClosedFile | null => {

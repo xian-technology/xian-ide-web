@@ -42,3 +42,16 @@ export function restoreContractFiles(value: unknown): ContractFile[] {
   if (!Array.isArray(value)) return [];
   return value.map(restoreFile).filter((file) => file !== null);
 }
+
+export type FilePlacement = "before" | "after";
+
+/** `files` with one of them put before or after another. */
+export function moveFile(
+  files: ContractFile[], sourceId: string, targetId: string, placement: FilePlacement,
+): ContractFile[] {
+  const source = files.find(({ id }) => id === sourceId);
+  const others = files.filter(({ id }) => id !== sourceId);
+  const target = others.findIndex(({ id }) => id === targetId);
+  if (!source || target === -1) return files;
+  return others.toSpliced(placement === "after" ? target + 1 : target, 0, source);
+}
