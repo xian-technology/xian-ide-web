@@ -22,9 +22,11 @@ export const TOKEN_CONTRACT = `# XSC-001 Token Contract
 balances = Hash(default_value=0)
 approvals = Hash(default_value=0)
 metadata = Hash()
+operator = Variable()
 
 @construct
 def seed():
+    operator.set(ctx.caller)
     metadata['token_name'] = 'My Token'
     metadata['token_symbol'] = 'MTK'
     metadata['token_logo_url'] = ''
@@ -35,11 +37,12 @@ def seed():
 
 @export
 def change_metadata(key: str, value: Any):
-    assert ctx.caller == ctx.this, 'Only the contract owner can change metadata'
+    assert ctx.caller == operator.get(), 'Only the contract owner can change metadata'
     metadata[key] = value
 
 @export
 def transfer(amount: decimal, to: str):
+    assert to != '', 'Recipient is required'
     assert amount > 0, 'Cannot send non-positive amount'
     assert balances[ctx.caller] >= amount, 'Insufficient balance'
 
@@ -48,11 +51,13 @@ def transfer(amount: decimal, to: str):
 
 @export
 def approve(amount: decimal, to: str):
-    assert amount > 0, 'Cannot approve non-positive amount'
+    assert to != '', 'Spender is required'
+    assert amount >= 0, 'Cannot approve negative amount'
     approvals[ctx.caller, to] = amount
 
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
+    assert to != '', 'Recipient is required'
     assert amount > 0, 'Cannot send non-positive amount'
     assert approvals[main_account, ctx.caller] >= amount, 'Not enough approval'
     assert balances[main_account] >= amount, 'Insufficient balance'

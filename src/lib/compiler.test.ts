@@ -10,6 +10,7 @@ import {
   getCompilerVersion,
   toEditorDiagnostic,
 } from "./compiler";
+import { TEMPLATES } from "./contract-templates";
 
 const COMPLEX_LEDGER_SOURCE = `
 LedgerEvent = LogEvent(
@@ -133,6 +134,11 @@ describe("WASM compiler integration", () => {
     const ir = JSON.parse(artifacts.vm_ir_json!);
     expect(JSON.stringify(ir)).toContain("batch_transfer");
     expect(JSON.stringify(ir)).toContain("LedgerTransfer");
+  });
+
+  it.each(TEMPLATES)("compiles the $name template without a finding", ({ code }) => {
+    expect(diagnoseContract("con_template", code)).toEqual([]);
+    expect(compileContractArtifacts("con_template", code).vm_ir_json).toBeTruthy();
   });
 
   it("exposes stable compiler metadata to the browser bundle", () => {
