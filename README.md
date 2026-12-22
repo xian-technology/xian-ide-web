@@ -49,18 +49,34 @@ profile. Enter integer and decimal arguments as text (for example
 `9007199254740993` or `0.0125`). Typed fields and numeric literals inside JSON
 arguments preserve their source digits when constructing wallet requests.
 
-Open the printed URL in a browser. Connect a Xian wallet through the
-injected provider to deploy contracts and execute signed contract calls.
-The **Deploy Contract** name starts with the draft's filename stem. You can
-edit the deployment name without renaming the draft.
+Open the printed URL in a browser. Start a draft from a template, or open a
+deployed contract by name. Connect a Xian wallet through the injected provider
+to deploy contracts and send signed contract calls.
+
+The panel on the right follows the open contract:
+
+- **A draft** shows what a deployment will use: the name on the network, the
+  constructor arguments, the network and the account. One button names the next
+  step, such as **Show the problem**, **Connect wallet** or **Deploy**. The
+  compiler checks the draft whenever typing pauses.
+- **A deployed contract** shows its functions, to simulate or send, and its
+  state. The result appears under the function that was called.
+
+The name on the network starts as `con_` plus the draft's filename stem,
+because the chain only accepts user contracts whose name starts with `con_`.
+You can edit it without renaming the draft.
+
+`⌘K` (`Ctrl+K`) searches commands, drafts and contract names. `⌘⇧D` takes the
+draft's next step and `⌘⇧L` shows its problems.
+
 The wallet must support sender binding so a signed call uses the account
 shown in the IDE and used for simulation.
 
-When you load a contract from a node, its source stays in a read-only tab with
-the original chain label and RPC endpoint. The explorer uses that tab only
-when the selected endpoint and chain ID match. Choose **Reopen on selected
-network** to load a separate tab. Previously saved source with no origin
-remains readable and can be reopened the same way.
+A contract opened from a node stays in the sidebar as a read-only copy with its
+chain ID and RPC endpoint. It can be called only while the selected endpoint and
+chain ID match. Otherwise the panel offers to switch to its network, or to open
+the contract of the same name on the selected one. A saved copy with no recorded
+network stays readable. **Edit a copy** turns any of them into a draft.
 
 ## Principles
 
@@ -72,8 +88,7 @@ remains readable and can be reopened the same way.
 - **Deployment submits source.** The IDE submits contract source to
   `submission.submit_contract` and lets the wallet client estimate chi unless
   an explicit chi value is supplied by the caller. Nodes compile submitted
-  source and persist canonical IR. The editor shortcut and sidebar both open
-  the typed constructor form when the compiled contract takes arguments.
+  source and persist canonical IR.
 - **Compiler diagnostics are shared.** The Rust/WASM compiler package is the
   same compiler core used by the IDE, JS SDK, Python SDK, and CLI. The IDE
   renders the compiler's structured diagnostics directly in Monaco. The
@@ -82,6 +97,8 @@ remains readable and can be reopened the same way.
 - **Wallet via injected provider.** Transaction signing uses
   `@xian-tech/provider`'s injected-wallet discovery and the user's
   installed Xian wallet. The IDE never holds private keys.
+- **Red means a signature.** The seal colour marks the actions that sign
+  something on-chain and nothing else, so errors use a different colour.
 - **Templates are starting points.** Contract templates live in
   `src/lib/contract-templates.ts` and are exposed in the editor as
   starter content; they are not a contract registry.
@@ -92,17 +109,21 @@ remains readable and can be reopened the same way.
 ## Key Directories
 
 - `src/` — application code:
-  - `App.tsx`, `main.tsx` — root component (including the IDE layout, panels,
-    and terminal UI) and Vite entry.
-  - `hooks/` — custom React hooks (e.g. `useIDE`).
+  - `App.tsx`, `main.tsx` — root component, which arranges the parts, and Vite
+    entry.
+  - `components/` — sidebar, panels, drawer, dialogs and controls.
+  - `editor/` — Monaco, its themes and the diagnostic marks.
+  - `hooks/` — one hook per concern; `useIDE` composes them.
   - `lib/` — integration layer:
     - `xian-client.ts` — `@xian-tech/client` setup and helpers.
     - `compiler.ts`, `compiler-client.ts`, `deployment.ts` — WASM diagnostics,
       artifact inspection, and source-backed contract deployment.
     - `wallet.ts` — injected-provider connection and transaction flow.
+    - `contract-check.ts`, `contract-names.ts`, `next-step.ts` — what a draft
+      still needs before it can be deployed.
     - `contract-templates.ts` — starter contract templates.
-  - `styles/`, `assets/` — Monaco theme, CSS, and static assets.
-- `public/` — static assets served as-is.
+  - `styles/` — design tokens (`tokens.css`), controls, shell and panels.
+- `public/` — icon and the self-hosted Archivo and JetBrains Mono fonts.
 - `index.html` — Vite HTML entrypoint.
 - `vite.config.ts`, `tsconfig*.json`, `eslint.config.js` — build, type,
   and lint configuration.
@@ -119,7 +140,8 @@ npm run build        # tsc -b && vite build (also runs the typecheck)
 
 The IDE has no server side and no diagnostics service to configure. Functional
 validation includes Vitest coverage for
-diagnostics/compile/deploy payloads, the Vite production build, and interactive
+diagnostics/compile/deploy payloads, page tests (`src/App.test.tsx`) that work
+the whole app against a scripted node and wallet, the Vite production build, and interactive
 testing in a browser with a Xian wallet installed.
 
 ## Related Docs
