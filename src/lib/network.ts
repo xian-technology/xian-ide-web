@@ -24,3 +24,9 @@ export const NETWORK_PRESETS = [
     : []),
   { name: "Local", url: LOCAL_RPC },
 ];
+
+/** The preset's name, otherwise the host the endpoint points at. */
+export function networkName(url: string): string {
+  const preset = NETWORK_PRESETS.find((candidate) => candidate.url === url);
+  return preset?.name ?? (URL.parse(url)?.host || url);
+}

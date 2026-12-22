@@ -60,6 +60,20 @@ export function displayValue(value: unknown, indent?: number): string {
   return JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item, indent);
 }
 
+const NUMBER_WRAPPERS = ["__fixed__", "__big_int__"];
+
+/** A returned value as a contract author would write it. */
+export function readableValue(value: unknown): string {
+  if (value === null || value === undefined) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "object") {
+    const [entry, ...others] = Object.entries(value);
+    if (entry && others.length === 0 && NUMBER_WRAPPERS.includes(entry[0])) return String(entry[1]);
+  }
+  return displayValue(value, 2);
+}
+
 /** Typed argument inputs, keyed by `methodArgsKey(contract, method)` then argument name. */
 export type MethodArgInputs = Record<string, Record<string, string>>;
 

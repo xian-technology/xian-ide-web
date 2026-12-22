@@ -5,6 +5,7 @@ import {
   methodArgInput,
   methodArgsKey,
   parseArg,
+  readableValue,
   withMethodArgInput,
 } from "./contract-args";
 
@@ -86,5 +87,22 @@ describe("method argument inputs", () => {
     expect(methodArgInput(inputs, "con_b", "transfer", "amount")).toBe("2");
     expect(methodArgInput(inputs, "con_b", "transfer", "to")).toBe("");
     expect(methodArgInput(inputs, "con_a", "approve", "amount")).toBe("");
+  });
+});
+
+describe("showing a returned value", () => {
+  it.each([
+    [{ __fixed__: "1000.5" }, "1000.5"],
+    [{ __big_int__: "9007199254740993" }, "9007199254740993"],
+    [9007199254740993n, "9007199254740993"],
+    ["alice", '"alice"'],
+    [null, "None"],
+    [undefined, "None"],
+    [true, "True"],
+    [false, "False"],
+    [{}, "{}"],
+    [{ a: 1, __fixed__: "2" }, '{\n  "a": 1,\n  "__fixed__": "2"\n}'],
+  ])("shows value %# as contract source", (value, text) => {
+    expect(readableValue(value)).toBe(text);
   });
 });
