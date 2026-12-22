@@ -4,7 +4,6 @@ interface EditorFile {
   id: string;
   name: string;
   code: string;
-  dirty: boolean;
 }
 
 export interface ChainContractFile extends EditorFile {
@@ -29,7 +28,7 @@ function restoreFile(value: unknown): ContractFile | null {
   if (!value || typeof value !== "object") return null;
   const { id, name, code, fromChain, origin, deploymentName } = value as Record<string, unknown>;
   if (typeof id !== "string" || typeof name !== "string" || typeof code !== "string") return null;
-  const file = { id, name, code, dirty: false };
+  const file = { id, name, code };
   const snapshot = fromChain === true || (fromChain !== false && !name.toLowerCase().endsWith(".py"));
   if (snapshot) return { ...file, fromChain: true, origin: restoreOrigin(origin) };
   return {

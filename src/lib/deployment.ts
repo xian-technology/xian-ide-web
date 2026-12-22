@@ -4,6 +4,10 @@ import {
 } from "@xian-tech/types/contract-arguments";
 import { compileContractArtifacts } from "./compiler";
 
+/** What was typed for a draft's constructor, and what is wrong with it. */
+export interface ConstructorForm { values: FieldValues; errors: Record<string, string> }
+export const EMPTY_FORM: ConstructorForm = { values: {}, errors: {} };
+
 export function deploymentConstructor(name: string, source: string): ContractMethod | null {
   const { vm_ir_json } = compileContractArtifacts(name, source);
   if (!vm_ir_json) throw new Error("Compiler returned no contract IR");

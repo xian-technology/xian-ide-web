@@ -1,0 +1,148 @@
+/* The frame: top bar, contracts, code with its drawer, and the contract panel. */
+
+.app { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100dvh }
+.workspace {
+  display: grid; min-height: 0;
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  transition: grid-template-columns .3s var(--ease);
+}
+[data-sidebar="true"] .workspace { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0 }
+[data-panel="true"] .workspace { grid-template-columns: 0 minmax(0, 1fr) var(--panel-width) }
+[data-sidebar="true"][data-panel="true"] .workspace { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--panel-width) }
+[data-resizing] .workspace, [data-resizing] .drawer-body { transition: none }
+[data-resizing] { user-select: none }
+[data-resizing="x"], [data-resizing="x"] * { cursor: col-resize !important }
+[data-resizing="y"], [data-resizing="y"] * { cursor: row-resize !important }
+
+/* Top bar */
+.topbar {
+  display: grid; grid-template-columns: 1fr minmax(180px, 400px) 1fr; align-items: center; gap: 16px;
+  padding: 0 10px; background: var(--bg-side); border-bottom: 1px solid var(--line);
+}
+.topbar-side { display: flex; align-items: center; gap: 6px }
+.topbar-end { justify-content: flex-end }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px; font-size: 15px; font-weight: 750; font-stretch: 108%; letter-spacing: -.02em; white-space: nowrap }
+.seal { display: block }
+.command-button {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px;
+  color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color .15s, color .15s;
+}
+.command-button:hover { border-color: var(--line-2); color: var(--ink) }
+.command-button-text { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+
+/* Contracts */
+.sidebar, .panel { position: relative; background: var(--bg-side); overflow: hidden }
+.sidebar { border-right: 1px solid var(--line) }
+.panel { border-left: 1px solid var(--line) }
+[data-sidebar="false"] .sidebar, [data-panel="false"] .panel { border-color: transparent }
+.sidebar-inner { width: var(--sidebar-width); height: 100%; padding: 10px; display: grid; align-content: start; gap: 22px; overflow-y: auto }
+.section-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; padding-left: 6px }
+.sidebar .hint { padding: 0 6px }
+.sidebar .open-contract { padding: 4px 0 8px }
+.files { display: grid; gap: 1px }
+.file { position: relative; display: flex; align-items: center; border-radius: 7px; transition: background-color .15s; animation: rise .25s var(--ease) }
+.file:hover { background: var(--hover) }
+.file[data-active="true"] { background: var(--pressed) }
+.file[data-dragging="true"] { opacity: .4 }
+.file[data-drop]::after { content: ""; position: absolute; inset-inline: 4px; height: 2px; background: var(--ink); top: -1px }
+.file[data-drop="after"]::after { top: auto; bottom: -1px }
+.file-select { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; padding: 6px 2px 6px 8px }
+.file-select svg { color: var(--muted) }
+.file-name { font: 500 12.5px/1.5 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.file-chain { grid-column: 2; color: var(--muted); font-size: 11.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.file-close { width: 24px; height: 24px; margin-right: 4px; opacity: 0 }
+.file:hover .file-close, .file:focus-within .file-close { opacity: 1 }
+.rename { min-height: 30px; margin: 1px }
+
+/* Code */
+.center { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0 }
+.code { display: flex; flex-direction: column; min-height: 0 }
+.editor { flex: 1; min-height: 0; position: relative }
+.editor > section { position: absolute !important; inset: 0 }
+.loading { color: var(--muted) }
+.editor-head { display: flex; align-items: center; gap: 8px; height: 40px; flex: none; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line) }
+.editor-head h1 { flex: 0 1 auto; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.origin { flex: 1 1 0; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.check { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 560 }
+.check:hover { background: var(--hover) }
+.check svg { animation: turn-in .3s var(--ease) }
+.check[data-state="checking"] svg { animation: spin .9s linear infinite }
+.check[data-state="ready"] svg { color: var(--ok) }
+.check[data-state="warning"] svg { color: var(--warning) }
+.check[data-state="error"] { color: var(--error) }
+
+.mark::before { content: ""; display: block; width: 7px; height: 7px; margin: 7px auto 0; border-radius: 50%; background: var(--error); animation: appear .3s }
+.mark-warning::before { background: var(--warning) }
+
+/* Drawer */
+.drawer { position: relative; background: var(--bg-side); border-top: 1px solid var(--line) }
+.drawer-head { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px }
+.drawer-head .tabs { flex: 1 }
+.drawer-toggle svg { transition: transform .3s var(--ease) }
+.drawer-toggle[data-open="true"] svg { transform: rotate(180deg) }
+.drawer-body { display: flex; flex-direction: column; height: 0; overflow: hidden; transition: height .3s var(--ease) }
+[data-drawer="true"] .drawer-body { height: var(--drawer-height); border-top: 1px solid var(--line) }
+.drawer-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 6px }
+.drawer-scroll .hint { padding: 6px 10px }
+
+.problems button { display: grid; grid-template-columns: auto 1fr auto auto; align-items: baseline; gap: 10px; width: 100%; padding: 6px 10px; border-radius: 6px }
+.problems button:hover { background: var(--hover) }
+.problems svg { align-self: center }
+.problem-code, .problem-line { color: var(--muted); font-size: 12px }
+.activity li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 1px 10px; animation: rise .2s var(--ease) }
+.activity time { color: var(--muted); font: 12px/28px var(--mono) }
+.activity pre { font-size: 12.5px; line-height: 20px; padding: 4px 0 }
+.activity [data-type="info"] pre { color: var(--muted) }
+.activity [data-type="error"] pre { color: var(--error) }
+.activity .copy-button { opacity: 0 }
+.activity li:hover .copy-button, .activity .copy-button:focus-visible { opacity: 1 }
+.state-prompt { display: flex; align-items: center; gap: 10px; flex: none; padding: 5px 8px 5px 16px; border-top: 1px solid var(--line) }
+.state-prompt label { color: var(--muted); font-size: 12.5px }
+.state-prompt input { flex: 1; height: 28px; background: none; border: 0; font-size: 12.5px }
+
+/* Resize handles */
+.resizer { position: absolute; z-index: 2; touch-action: none }
+.resizer::after { content: ""; position: absolute; background: var(--ink); opacity: 0; transition: opacity .15s .1s }
+.resizer:hover::after, .resizer:focus-visible::after, .resizer:active::after { opacity: .55 }
+.resizer:focus-visible { outline: none }
+.resizer-x { inset-block: 0; width: 7px; cursor: col-resize }
+.resizer-x::after { inset-block: 0; width: 2px }
+.sidebar .resizer { right: 0 }
+.sidebar .resizer::after { right: 0 }
+.panel .resizer { left: 0 }
+.panel .resizer::after { left: 0 }
+.resizer-y { inset: -3px 0 auto; height: 7px; cursor: row-resize }
+.resizer-y::after { inset: 2px 0 auto; height: 2px }
+[data-drawer="false"] .drawer .resizer { display: none }
+
+/* Phone: one view at a time */
+.mobile-nav { display: none }
+@media (max-width: 760px) {
+  .desktop-only, .command-button kbd, .command-button-text { display: none }
+  .app { grid-template-rows: 48px minmax(0, 1fr) auto }
+  .topbar { grid-template-columns: auto 34px 1fr; gap: 4px; padding: 0 8px }
+  .topbar .brand span { display: none }
+  .command-button { height: 34px; padding: 0; justify-content: center }
+  .app .workspace { display: block; transition: none; height: 100% }
+  .sidebar, .panel, .center { display: none; height: 100%; border: 0 }
+  .app :is(.sidebar-inner, .panel-inner) { width: 100% }
+  .resizer { display: none }
+  [data-view="files"] .sidebar, [data-view="panel"] .panel { display: block; animation: appear .2s }
+  [data-view="code"] .center, [data-view="drawer"] .center { display: grid }
+  [data-view="code"] .drawer, [data-view="drawer"] .code { display: none }
+  [data-view="drawer"] .center { grid-template-rows: minmax(0, 1fr) }
+  .app .drawer { display: flex; flex-direction: column; border: 0 }
+  .app[data-view="code"] .drawer { display: none }
+  .app .drawer-body { flex: 1; height: auto }
+  .origin, .problem-code { display: none }
+  .editor-head h1 { flex: 1 }
+  .app :is(.file-close, .copy-button, .function-head .icon-button) { opacity: 1 }
+  .button:not(.button-small), .input, .icon-button { min-height: 38px }
+  .icon-button { min-width: 38px }
+  .input-with-button .icon-button { top: 0; right: 0 }
+  .input, .input.mono, .state-prompt input { font-size: 16px }
+  .toasts { bottom: 68px }
+  .mobile-nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg-side); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom) }
+  .mobile-nav button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; color: var(--muted); font-size: 11.5px; font-weight: 560 }
+  .mobile-nav [aria-current="true"] { color: var(--ink) }
+}

@@ -4,9 +4,9 @@ import { restoreContractFiles } from "./contract-files";
 import { sameChainOrigin } from "./network";
 
 const origin = { rpcUrl: "http://127.0.0.1:4261", chainId: "first" };
-const file = { id: "file-id", name: "con_example", code: "# Source", dirty: false };
+const file = { id: "file-id", name: "con_example", code: "# Source" };
 
-describe("restoring IDE tabs", () => {
+describe("restoring IDE files", () => {
   it("retains the snapshot source, chain and normalized endpoint", () => {
     expect(restoreContractFiles([{ ...file, fromChain: true, origin: { ...origin, rpcUrl: ` ${origin.rpcUrl}/ ` } }]))
       .toEqual([{ ...file, fromChain: true, origin }]);

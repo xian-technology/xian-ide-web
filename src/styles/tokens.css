@@ -1,0 +1,92 @@
+/* Xian: ink, paper and a red seal. The seal marks what gets signed and written on-chain. */
+
+@font-face {
+  font-family: Archivo;
+  src: url(/fonts/Archivo-Variable.woff2) format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url(/fonts/JetBrainsMono-Variable.woff2) format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+
+  --bg: light-dark(#fbfbfa, #0b0b0d);
+  --bg-side: light-dark(#f2f2ef, #121215);
+  --raised: light-dark(#ffffff, #1b1b1f);
+  --hover: light-dark(rgba(13, 13, 15, .055), rgba(255, 255, 255, .06));
+  --pressed: light-dark(rgba(13, 13, 15, .1), rgba(255, 255, 255, .1));
+  --ink: light-dark(#0d0d0f, #f3f2ef);
+  --ink-2: light-dark(#33333a, #cfcec9);
+  --muted: light-dark(#61616a, #9a9aa3);
+  --line: light-dark(rgba(13, 13, 15, .1), rgba(255, 255, 255, .09));
+  --line-2: light-dark(rgba(13, 13, 15, .2), rgba(255, 255, 255, .18));
+
+  --seal: #d9311a;
+  --seal-hot: #c42a14;
+  --seal-text: light-dark(#c92d15, #ff6a4a);
+  --ok: light-dark(#17703f, #5cc990);
+  --warning: light-dark(#855300, #e3b34f);
+  --error: light-dark(#ac1350, #ff86a8);
+  --error-soft: light-dark(rgba(172, 19, 80, .07), rgba(255, 134, 168, .1));
+
+  --font: Archivo, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 8px;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 24px 60px -20px rgba(0, 0, 0, .45);
+}
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0 }
+html, body, #root { height: 100% }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 13.5px/1.5 var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+ul { list-style: none }
+button, input, select { font: inherit; color: inherit }
+button { background: none; border: 0; cursor: pointer; text-align: start }
+button:disabled { cursor: default }
+code, pre, kbd, .mono { font-family: var(--mono); font-variant-ligatures: none }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+h1, h2, legend { font-size: 13.5px; font-weight: 650; letter-spacing: -.005em }
+fieldset { border: 0 }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px }
+::selection { background: var(--seal); color: #fff }
+::placeholder { color: var(--muted); opacity: .8 }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } }
+@keyframes appear { from { opacity: 0 } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(14px) } }
+@keyframes spin { to { transform: rotate(1turn) } }
+@keyframes turn-in { from { opacity: 0; transform: rotate(-90deg) scale(.6) } }
+@keyframes pulse { 50% { opacity: .35 } }
+@keyframes travel { from { transform: translateX(-100%) } to { transform: translateX(300%) } }
+/* The deployment's one flourish: the seal comes down on the finished contract. */
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(2.1) rotate(-14deg) }
+  55% { opacity: 1; transform: scale(.94) rotate(-5deg) }
+  100% { transform: scale(1) rotate(-5deg) }
+}
+
+.spin { animation: spin .9s linear infinite }
+.turn-in { animation: turn-in .3s var(--ease) }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

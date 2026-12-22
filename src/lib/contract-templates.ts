@@ -98,7 +98,22 @@ def get_count():
 `;
 
 export const TEMPLATES = [
-  { id: "blank", name: "Blank Contract", code: BLANK_CONTRACT },
-  { id: "token", name: "XSC-001 Token", code: TOKEN_CONTRACT },
-  { id: "storage", name: "Storage Example", code: STORAGE_CONTRACT },
+  {
+    id: "blank",
+    name: "Blank contract",
+    summary: "A constructor and one exported function.",
+    code: BLANK_CONTRACT,
+  },
+  {
+    id: "token",
+    name: "Token",
+    summary: "Balances, transfers and approvals, following XSC-001.",
+    code: TOKEN_CONTRACT,
+  },
+  {
+    id: "storage",
+    name: "Storage",
+    summary: "Keep single values and keyed records on the chain.",
+    code: STORAGE_CONTRACT,
+  },
 ] as const;

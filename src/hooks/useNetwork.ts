@@ -1,60 +1,54 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { DEFAULT_RPC, normalizeRpcUrl } from "../lib/network";
+import { DEFAULT_RPC, normalizeRpcUrl, type ChainOrigin } from "../lib/network";
+import type { NetworkStatus } from "../lib/next-step";
 import { IdeRpc } from "../lib/xian-client";
+import { useStoredState } from "./useStoredState";
 
-const STORAGE_KEY = "xian-ide-network-url";
-
-function loadNetworkUrl(): string {
-  try {
-    return normalizeRpcUrl(localStorage.getItem(STORAGE_KEY) ?? "") || DEFAULT_RPC;
-  } catch {
-    return DEFAULT_RPC;
-  }
+function storedUrl(stored: unknown): string {
+  return (typeof stored === "string" && normalizeRpcUrl(stored)) || DEFAULT_RPC;
 }
 
+/** What the current connection attempt found; an older attempt's answer is ignored. */
+interface Probe { attempt: number; chainId: string | null }
+
 export function useNetwork(log: (type: "success" | "error", message: string) => void) {
-  const [network, setNetwork] = useState<{ url: string; revision: number; chainId: string | null }>(() => ({
-    url: loadNetworkUrl(),
-    revision: 0,
-    chainId: null,
-  }));
-  const { url: networkUrl, revision, chainId } = network;
+  const [networkUrl, setNetworkUrl] = useStoredState("xian-ide-network-url", storedUrl);
+  const [attempt, setAttempt] = useState(0);
+  const [probe, setProbe] = useState<Probe | null>(null);
   const rpc = useMemo(() => new IdeRpc(networkUrl), [networkUrl]);
-  const networkOrigin = chainId === null ? null : { rpcUrl: networkUrl, chainId };
 
+  const settled = probe?.attempt === attempt ? probe : null;
+  const chainId = settled?.chainId ?? null;
+  const networkOrigin = useMemo<ChainOrigin | null>(
+    () => (chainId === null ? null : { rpcUrl: networkUrl, chainId }),
+    [chainId, networkUrl],
+  );
+  const networkStatus: NetworkStatus = settled === null ? "connecting" : chainId === null ? "offline" : "online";
+
+  /** Select an endpoint, or try the current one again. */
   const changeNetwork = useCallback((url: string) => {
-    setNetwork((current) => ({ url: normalizeRpcUrl(url), revision: current.revision + 1, chainId: null }));
-  }, []);
+    setNetworkUrl(storedUrl(url));
+    setAttempt((current) => current + 1);
+  }, [setNetworkUrl]);
 
-  const recordChainId = useCallback((observedChainId: string) => {
-    setNetwork((current) => current.revision === revision && current.chainId !== observedChainId
-      ? { ...current, chainId: observedChainId }
-      : current);
-  }, [revision]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, networkUrl);
-    } catch { /* storage may be blocked */ }
-  }, [networkUrl]);
+  const recordChainId = useCallback((observed: string) => {
+    setProbe((current) => (current && current.attempt > attempt ? current : { attempt, chainId: observed }));
+  }, [attempt]);
 
   useEffect(() => {
     let active = true;
-    void rpc.requireChainId().then((observedChainId) => {
+    rpc.requireChainId().then((observed) => {
       if (!active) return;
-      setNetwork((current) => current.revision === revision && current.chainId === null
-        ? { ...current, chainId: observedChainId }
-        : current);
-      if (revision !== 0) log("success", `Connected to ${networkUrl}`);
-    }).catch(() => {
+      setProbe({ attempt, chainId: observed });
+      log("success", `Connected to ${observed} at ${networkUrl}`);
+    }, () => {
       if (!active) return;
-      if (revision !== 0) log("error", `Cannot reach ${networkUrl}`);
+      setProbe({ attempt, chainId: null });
+      log("error", `Cannot reach ${networkUrl}`);
     });
-    return () => {
-      active = false;
-    };
-  }, [revision, networkUrl, log, rpc]);
+    return () => { active = false; };
+  }, [attempt, networkUrl, log, rpc]);
 
-  return { rpc, networkUrl, networkOrigin, networkOnline: networkOrigin !== null, changeNetwork, recordChainId };
+  return { rpc, networkUrl, networkOrigin, networkStatus, changeNetwork, recordChainId };
 }

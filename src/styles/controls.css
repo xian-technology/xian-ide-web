@@ -1,0 +1,120 @@
+/* Controls shared by every part of the IDE. */
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 30px; padding: 0 12px;
+  border: 1px solid var(--line-2); border-radius: var(--radius);
+  background: transparent; color: var(--ink);
+  font-weight: 560; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s, transform .15s var(--ease);
+}
+.button:hover:not(:disabled) { background: var(--hover) }
+.button:active:not(:disabled) { transform: scale(.98) }
+.button:disabled { opacity: .5 }
+.button-ink { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+.button-ink:hover:not(:disabled) { background: var(--ink-2); border-color: var(--ink-2) }
+.button-seal { background: var(--seal); border-color: var(--seal); color: #fff }
+.button-seal:hover:not(:disabled) { background: var(--seal-hot); border-color: var(--seal-hot) }
+.button-large { min-height: 40px; width: 100%; font-size: 14px }
+.button-small { min-height: 26px; padding: 0 9px; font-size: 12.5px }
+.button-plain { border-color: transparent; color: var(--muted) }
+.button .mono { font-size: 12.5px; font-weight: 500 }
+
+.icon-button {
+  display: inline-grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 6px; color: var(--muted);
+  transition: background-color .15s, color .15s;
+}
+.icon-button:hover:not(:disabled) { background: var(--hover); color: var(--ink) }
+.icon-button:disabled { opacity: .4 }
+.icon-button[aria-pressed="true"] { color: var(--ink) }
+.copy-button[data-copied="true"] { color: var(--ok) }
+.copy-button svg { animation: appear .2s }
+
+.input {
+  width: 100%; min-height: 34px; padding: 0 10px;
+  background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius);
+  transition: border-color .15s;
+}
+.input.mono { font-size: 12.5px }
+.input:hover { border-color: var(--muted) }
+.input:focus-visible { outline-offset: -1px; border-radius: var(--radius) }
+.input[aria-invalid="true"] { border-color: var(--error) }
+.input-with-button { position: relative; display: block }
+.input-with-button .input { padding-right: 36px }
+.input-with-button .icon-button { position: absolute; right: 3px; top: 3px }
+
+.field { display: grid; gap: 5px }
+.field label { font-weight: 560 }
+.field label .mono { font-size: 12.5px }
+.type { margin-left: 3px; color: var(--muted); font: 400 12px var(--mono) }
+.field-error { color: var(--error); font-size: 12.5px; overflow-wrap: anywhere; animation: rise .2s var(--ease) }
+.hint { color: var(--muted); font-size: 13px; text-wrap: pretty }
+.hint-ok { display: flex; align-items: center; gap: 7px }
+.hint-ok svg { color: var(--ok) }
+.actions { display: flex; justify-content: flex-end; gap: 8px }
+
+.count {
+  min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--pressed); color: var(--ink-2);
+  font-size: 11.5px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.count-error { background: var(--error); color: var(--bg) }
+.count-warning { background: var(--warning); color: var(--bg) }
+.tone-error { color: var(--error) }
+.tone-warning { color: var(--warning) }
+
+.tabs { display: flex; gap: 2px }
+.tab {
+  position: relative; display: inline-flex; align-items: center; gap: 7px;
+  height: 36px; padding: 0 10px; color: var(--muted); font-weight: 560; transition: color .15s;
+}
+.tab:hover, .tab[aria-selected="true"] { color: var(--ink) }
+.tab::after {
+  content: ""; position: absolute; inset: auto 10px 0; height: 2px; background: var(--ink);
+  transform: scaleX(0); transition: transform .25s var(--ease);
+}
+.tab[aria-selected="true"]::after { transform: scaleX(1) }
+.tab:focus-visible { outline-offset: -3px }
+
+kbd {
+  padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 5px;
+  color: var(--muted); font-size: 11px; white-space: nowrap;
+}
+
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: background-color .3s }
+.dot-online { background: var(--ok) }
+.dot-offline { background: var(--error) }
+.dot-connecting { animation: pulse 1.1s ease-in-out infinite }
+
+.skeleton { display: block; height: 34px; margin-bottom: 8px; border-radius: var(--radius); background: var(--hover); animation: pulse 1.3s ease-in-out infinite }
+.skeleton-value { height: 18px; width: 45%; margin: 0 }
+
+.progress { height: 2px; overflow: hidden; background: var(--line); border-radius: 1px }
+.progress::before { content: ""; display: block; width: 33%; height: 100%; background: var(--seal-text); animation: travel 1.3s ease-in-out infinite }
+
+.dialog {
+  margin: 12vh auto auto; width: min(460px, calc(100vw - 32px)); max-height: 76vh;
+  color: var(--ink); background: var(--raised); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow);
+}
+.dialog[open] { animation: rise .22s var(--ease) }
+.dialog::backdrop { background: rgba(5, 5, 7, .5); animation: appear .2s }
+.dialog-content > form { display: grid; gap: 16px; padding: 20px }
+.dialog h2 { font-size: 17px }
+
+.menu {
+  position: fixed; inset: 46px 12px auto auto; width: 280px; padding: 8px;
+  color: var(--ink); background: var(--raised); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow);
+}
+.menu:popover-open { animation: rise .18s var(--ease) }
+.menu-account { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px 10px; font-size: 12px; overflow-wrap: anywhere }
+.menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border-radius: 7px }
+.menu-item:hover { background: var(--hover) }
+
+.toasts { position: fixed; right: 16px; bottom: 52px; z-index: 10; display: grid; gap: 8px; justify-items: end; pointer-events: none }
+.toast {
+  display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 7px 7px 7px 14px;
+  background: var(--raised); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: var(--shadow);
+  pointer-events: auto; animation: rise .25s var(--ease); overflow-wrap: anywhere;
+}
+.toast[data-tone="error"] { border-color: var(--error) }
+.toast-action { flex: none; padding: 4px 6px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px }
