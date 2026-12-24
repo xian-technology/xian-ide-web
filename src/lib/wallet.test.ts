@@ -4,7 +4,7 @@ import { InMemoryXianProvider, type XianProviderRequest } from "@xian-tech/provi
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 
 import { executeContractCall } from "./deployment";
-import { sendCall } from "./wallet";
+import { sendCall, walletFailure } from "./wallet";
 
 const EXPECTED_SENDER = "a".repeat(64);
 
@@ -36,9 +36,10 @@ function installProvider(
   expectedSender?: boolean
 ) {
   const provider = {
-    request: vi.fn<(request: XianProviderRequest) => Promise<unknown>>(async ({ method }) => method === "xian_getWalletInfo"
-      ? { capabilities: { sendCall: true, expectedSender } }
-      : outcome),
+    request: vi.fn<(request: XianProviderRequest) => Promise<unknown>>(async ({ method }) => {
+      if (method === "xian_chainId") return "xian-local";
+      return method === "xian_getWalletInfo" ? { capabilities: { sendCall: true, expectedSender } } : outcome;
+    }),
     on: vi.fn(),
     removeListener: vi.fn(),
   };
@@ -68,7 +69,29 @@ describe("wallet sendCall bridge", () => {
       function: "transfer",
       kwargs: { amount: 1, to: "bob" },
     })).rejects.toThrow(/sender binding/);
-    expect(provider.request.mock.calls).toEqual([[{ method: "xian_getWalletInfo" }]]);
+    expect(provider.request.mock.calls).toEqual([[{ method: "xian_chainId" }], [{ method: "xian_getWalletInfo" }]]);
+  });
+
+  it("does not ask for an approval the wallet must refuse, being on another network", async () => {
+    const provider = installProvider(undefined, true);
+
+    await expect(sendCall({
+      chainId: "xian-elsewhere", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
+    })).rejects.toThrow("Your wallet is on xian-local. Switch it to xian-elsewhere and try again.");
+    expect(provider.request.mock.calls).toEqual([[{ method: "xian_chainId" }]]);
+  });
+
+  it("leaves the network to a wallet that does not tell its own", async () => {
+    const provider = installProvider(undefined, true);
+    const answer = provider.request.getMockImplementation()!;
+    provider.request.mockImplementation(async (request) => {
+      if (request.method === "xian_chainId") throw new Error("unsupported");
+      return answer(request);
+    });
+
+    await expect(sendCall({
+      chainId: "xian-elsewhere", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
+    })).resolves.toMatchObject({ finalized: true });
   });
 
   it("stops execution when the selected account changes during simulation", async () => {
@@ -193,5 +216,24 @@ describe("wallet sendCall bridge", () => {
       function: "transfer",
       kwargs: { amount: 1, to: "bob" },
     })).rejects.toThrow("wallet extension not detected");
+  });
+});
+
+describe("wallet refusals in plain words", () => {
+  it.each([
+    ["user rejected the request", "You declined this in your wallet."],
+    ["approval dismissed", "The wallet window was closed before you answered."],
+    ["wallet is locked", "Your wallet is locked. Unlock it and try again."],
+    ["a connect request from this site is already pending", "Your wallet is still waiting for an answer. Look for its open window."],
+    ["too many requests from this site are already pending", "Your wallet is still waiting for an answer. Look for its open window."],
+    ["wallet account or network changed after this request was reviewed", "The account or network in your wallet changed in the meantime. Try again."],
+    ["TransactionException: Transaction sender's balance cannot cover the chi_supplied fee reservation", "The account has too little XIAN to pay the transaction fee."],
+    ["AssertionError('Insufficient balance')", "AssertionError('Insufficient balance')"],
+  ])("%s", (message, shown) => {
+    expect(walletFailure(new Error(message)).message).toBe(shown);
+  });
+
+  it("keeps a reason that is not an error", () => {
+    expect(walletFailure("offline").message).toBe("offline");
   });
 });

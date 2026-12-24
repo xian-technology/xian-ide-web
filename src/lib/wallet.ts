@@ -1,12 +1,14 @@
 import {
   assertSendCallSucceeded,
   connectWallet,
+  disconnectWallet,
   getAccounts,
   getInjectedWallet,
   getWalletInfo,
   isWalletAvailable,
   onAccountsChanged,
   onChainChanged,
+  onInjectedWalletInitialized,
   signMessage,
   type SendCallResult,
   type WalletInfo
@@ -14,15 +16,35 @@ import {
 import type { WalletSendCallRequest } from "./deployment";
 
 export {
-  connectWallet as connect,
+  disconnectWallet as disconnect,
   getAccounts,
   getWalletInfo,
   isWalletAvailable,
   onAccountsChanged,
   onChainChanged,
+  onInjectedWalletInitialized as onWalletArrived,
   signMessage
 };
 export type { WalletInfo };
+
+const REFUSALS: readonly [RegExp, string][] = [
+  [/user rejected the request/, "You declined this in your wallet."],
+  [/approval dismissed/, "The wallet window was closed before you answered."],
+  [/wallet is locked/, "Your wallet is locked. Unlock it and try again."],
+  [/already pending/, "Your wallet is still waiting for an answer. Look for its open window."],
+  [/changed after this request was reviewed/, "The account or network in your wallet changed in the meantime. Try again."],
+  [/cannot cover the chi_supplied fee/, "The account has too little XIAN to pay the transaction fee."],
+];
+
+/** Why the wallet did not do it, in plain words where the wallet speaks in its own. */
+export function walletFailure(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error);
+  return new Error(REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? message);
+}
+
+export async function connect(): Promise<string[]> {
+  return connectWallet().catch((error: unknown) => { throw walletFailure(error); });
+}
 
 /**
  * Submit a contract call through the injected wallet, bound to the IDE's
@@ -34,10 +56,19 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
   if (!wallet) {
     throw new Error("Xian wallet extension not detected. Install it and reload.");
   }
-  const result = await wallet.sendCall(
-    chi === undefined ? intent : { ...intent, chiSupplied: chi },
-    { mode: "checktx", waitForTx: true }
-  ) as SendCallResult;
-  if (result.status !== "pending" || !result.txHash) assertSendCallSucceeded(result);
-  return result;
+  // The wallet itself compares the networks only after the approval.
+  const walletChain = await wallet.getChainId().catch(() => intent.chainId);
+  if (walletChain !== intent.chainId) {
+    throw new Error(`Your wallet is on ${walletChain}. Switch it to ${intent.chainId} and try again.`);
+  }
+  try {
+    const result = await wallet.sendCall(
+      chi === undefined ? intent : { ...intent, chiSupplied: chi },
+      { mode: "checktx", waitForTx: true }
+    ) as SendCallResult;
+    if (result.status !== "pending" || !result.txHash) assertSendCallSucceeded(result);
+    return result;
+  } catch (error) {
+    throw walletFailure(error);
+  }
 }

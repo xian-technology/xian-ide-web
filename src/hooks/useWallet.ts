@@ -3,13 +3,22 @@ import { useCallback, useEffect, useState } from "react";
 import { done, failed, type Outcome } from "../lib/outcome";
 import * as wallet from "../lib/wallet";
 
+/** The wallet decides which account this site may see; the IDE only mirrors it. */
 export function useWallet() {
   const [account, setAccount] = useState<string | null>(null);
-  const connected = account !== null;
 
   useEffect(() => {
-    if (connected) return wallet.onAccountsChanged(([next]) => setAccount(next ?? null));
-  }, [connected]);
+    const follow = ([next]: string[]) => setAccount(next ?? null);
+    let stopFollowing = () => {};
+    const attach = () => {
+      stopFollowing();
+      stopFollowing = wallet.onAccountsChanged(follow);
+      if (wallet.isWalletAvailable()) void wallet.getAccounts().then(follow, () => {});
+    };
+    attach();
+    const stopWaiting = wallet.onWalletArrived(attach);
+    return () => { stopWaiting(); stopFollowing(); };
+  }, []);
 
   const connect = useCallback(async (): Promise<Outcome<string>> => {
     try {
@@ -22,7 +31,10 @@ export function useWallet() {
     }
   }, []);
 
-  const disconnect = useCallback(() => setAccount(null), []);
+  const disconnect = useCallback(() => {
+    setAccount(null);
+    void wallet.disconnect().catch(() => {});
+  }, []);
 
   return { account, connect, disconnect };
 }
