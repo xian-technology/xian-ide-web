@@ -1,4 +1,4 @@
-import { XianClient } from "@xian-tech/client";
+import { XianClient, type TransactionReceipt } from "@xian-tech/client";
 
 import { DEFAULT_VM_PROFILE } from "./profile";
 
@@ -9,10 +9,12 @@ export interface SimulationResult {
   error?: string;
 }
 
-/** RPC instance for one IDE network selection, including its in-flight operations. */
 /** How a node answers a simulation it had no capacity to run. */
 const BUSY_NODE = "Simulation capacity exceeded";
+/** How long, and how often, to look for a transaction the wallet stopped waiting for. */
+const CONFIRMATION = { timeoutMs: 60 * 60_000, pollIntervalMs: 3000 };
 
+/** RPC instance for one IDE network selection, including its in-flight operations. */
 export class IdeRpc {
   private readonly client: XianClient;
 
@@ -66,6 +68,11 @@ export class IdeRpc {
     };
   }
 
+  /** The receipt of a sent transaction, or null if the network still has not confirmed it. */
+  async getReceipt(txHash: string): Promise<TransactionReceipt | null> {
+    return this.client.waitForTx(txHash, CONFIRMATION).catch(() => null);
+  }
+
   async requireChainId(expectedChainId?: string): Promise<string> {
     const status = await this.client.getStatus();
     const result = status.result;
@@ -85,5 +92,4 @@ export class IdeRpc {
     }
     return network;
   }
-
 }

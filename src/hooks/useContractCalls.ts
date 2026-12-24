@@ -1,13 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import { displayValue, methodArgsKey, readableValue } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
 import { executeContractCall } from "../lib/deployment";
 import { failed } from "../lib/outcome";
-import { sendCall } from "../lib/wallet";
+import { followSent, sendCall, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
-import type { Log } from "./useActivity";
+import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
+import { useLatest } from "./useLatest";
 
 export type CallMode = "simulate" | "send";
 /** Whether the contract refused, the node could not try, or a transaction was not executed. */
@@ -29,14 +30,13 @@ interface Context {
 
 /** The latest simulation or transaction of every function called in this session. */
 export function useContractCalls({ account, file, rpc, log, exclusively }: Context) {
-  const [calls, setCalls] = useState<Record<string, CallState>>({});
+  const [calls, attempt] = useLatest<CallState>();
 
   const callFunction = useCallback(async (mode: CallMode, func: string, kwargs: Record<string, unknown>) => {
     const origin = file?.origin;
     if (!file || !origin) return;
     const label = `${file.name}.${func}`;
-    const report = (state: CallState) =>
-      setCalls((current) => ({ ...current, [methodArgsKey(file.id, func)]: state }));
+    const report = attempt(methodArgsKey(file.id, func));
     const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
       const { message } = failed(error);
       log("error", `${label}: ${message}`);
@@ -54,14 +54,15 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
       log("success", `${label} simulated, ${result.chiUsed} chi`);
       log("result", value);
     };
+    const show = (result: SendCallResult) => {
+      report({ status: result.status === "pending" ? "pending" : "sent", txHash: result.txHash });
+      logSent(log, result, label, "executed");
+    };
     const send = async () => {
       const result = await executeContractCall({
         rpc, expectedChainId: origin.chainId, sender: account, contract: file.name, function: func, kwargs, sendCall,
       });
-      const pending = result.status === "pending";
-      report({ status: pending ? "pending" : "sent", txHash: result.txHash });
-      log(pending ? "info" : "success", `${label} ${pending ? "is awaiting confirmation" : "executed"}`);
-      log("result", displayValue(result, 2));
+      void followSent(rpc, result, show).catch((error: unknown) => fail(error));
     };
 
     await exclusively(async () => {
@@ -69,7 +70,7 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
       log("info", `${mode === "send" ? "Sending" : "Simulating"} ${label}(${displayValue(kwargs)})`);
       await (mode === "send" ? send() : simulate()).catch((error: unknown) => fail(error));
     });
-  }, [account, exclusively, file, log, rpc]);
+  }, [account, attempt, exclusively, file, log, rpc]);
 
   return { calls, callFunction };
 }

@@ -1,5 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 
+import { displayValue } from "../lib/contract-args";
+import type { SendCallResult } from "../lib/wallet";
+
 export interface ActivityEntry {
   id: number;
   type: "info" | "success" | "error" | "result";
@@ -8,6 +11,13 @@ export interface ActivityEntry {
 }
 
 export type Log = (type: ActivityEntry["type"], message: string) => void;
+
+/** Record a sent transaction: that it is `done`, or that the network has yet to confirm it. */
+export function logSent(log: Log, result: SendCallResult, label: string, done: string): void {
+  if (result.status === "pending") log("info", `${label} is awaiting confirmation`);
+  else log("success", `${label} ${done}`);
+  log("result", displayValue(result, 2));
+}
 
 /** What happened in this session, oldest first. */
 export function useActivity() {

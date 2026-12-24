@@ -25,7 +25,7 @@ export {
   onInjectedWalletInitialized as onWalletArrived,
   signMessage
 };
-export type { WalletInfo };
+export type { SendCallResult, WalletInfo };
 
 const REFUSALS: readonly [RegExp, string][] = [
   [/user rejected the request/, "You declined this in your wallet."],
@@ -71,4 +71,22 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
   } catch (error) {
     throw walletFailure(error);
   }
+}
+
+interface Receipts {
+  getReceipt(txHash: string): Promise<SendCallResult["receipt"] | null>;
+}
+
+/**
+ * Show a sent transaction, and show it again once it is confirmed if the
+ * wallet stopped waiting before that. Throws if its execution failed.
+ */
+export async function followSent(rpc: Receipts, sent: SendCallResult, show: (result: SendCallResult) => void): Promise<void> {
+  show(sent);
+  if (sent.status !== "pending" || !sent.txHash) return;
+  const receipt = await rpc.getReceipt(sent.txHash);
+  if (!receipt) return;
+  const confirmed: SendCallResult = { ...sent, status: "committed", finalized: true, receipt };
+  assertSendCallSucceeded(confirmed);
+  show(confirmed);
 }

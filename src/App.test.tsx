@@ -51,6 +51,8 @@ let sent: Intent[];
 let answer: (intent: Intent) => Promise<unknown>;
 /** Holds back the nodes' answers to matching endpoints or paths until `release`. */
 let held: { path: RegExp; until: Promise<void> } | null;
+/** What the network did with the transaction `HASH`, once it is confirmed. */
+let execution: { code: number; data?: string } | null;
 let walletChain: string;
 let accountsChanged: ((accounts: string[]) => void) | undefined;
 
@@ -80,6 +82,11 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit) {
   if (!chain) throw new TypeError("Failed to fetch");
   if (held?.path.test(url.href)) await held.until;
   if (url.pathname === "/status") return Response.json({ result: { node_info: { network: chain.chainId } } });
+  if (url.pathname === "/tx") {
+    return Response.json(execution
+      ? { result: { hash: HASH, height: "7", tx_result: execution } }
+      : { error: { code: -32603, data: `tx (${HASH}) not found`, message: "Internal error" } });
+  }
   const path: string = url.pathname === "/abci_query"
     ? JSON.parse(url.searchParams.get("path") ?? "")
     : JSON.parse(String(init?.body)).params.path;
@@ -97,6 +104,8 @@ const committed = async () => ({
   status: "committed", submitted: true, admission: "accepted", finalized: true, txHash: HASH,
   receipt: { success: true, txHash: HASH },
 });
+
+const unconfirmed = async () => ({ status: "pending", submitted: true, admission: "accepted", finalized: false, txHash: HASH });
 
 /** A wallet that shares its accounts only with a connected site, as the real one does. */
 function installWallet(accounts = [ACCOUNT], connected = false) {
@@ -128,6 +137,7 @@ beforeEach(() => {
   sent = [];
   walletChain = "chain-1";
   held = null;
+  execution = null;
   answer = async (intent) => {
     if (intent.function === "submit_contract") chains[LOCAL].contracts[String(intent.kwargs.name)] = String(intent.kwargs.code);
     return committed();
@@ -221,7 +231,7 @@ describe("writing a contract and putting it on-chain", () => {
 
   it("keeps the transaction of a deployment the network has not confirmed", async () => {
     installWallet();
-    answer = async () => ({ status: "pending", submitted: true, admission: "accepted", finalized: false, txHash: HASH });
+    answer = unconfirmed;
     await startToken();
     await connectWallet();
     await press("Deploy con_token");
@@ -229,6 +239,9 @@ describe("writing a contract and putting it on-chain", () => {
     expect(screen.getByText("A1B2C3…C3D4")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /^Activity/ }));
     expect(screen.getByText("con_token is awaiting confirmation").closest("li")?.dataset.type).toBe("info");
+    execution = { code: 0 };
+    await screen.findByText("con_token is on-chain");
+    expect(screen.getByText("con_token deployed").closest("li")?.dataset.type).toBe("success");
   });
 
   it("does not call edited code compiled before it was checked", async () => {
@@ -330,9 +343,25 @@ describe("using a deployed contract", () => {
     answer = async () => { throw new Error("The request was rejected."); };
     await press("Send transaction");
     await screen.findByText("The request was rejected.");
-    answer = async () => ({ status: "pending", submitted: true, admission: "accepted", finalized: false, txHash: HASH });
+    answer = unconfirmed;
     await press("Send transaction");
     await screen.findByText("Sent, awaiting confirmation");
+    execution = { code: 1, data: base64(JSON.stringify({ status: 1, result: "AssertionError('Too late.')" })) };
+    await screen.findByText("Not executed");
+    expect(screen.getByText(/Too late\./)).toBeTruthy();
+  });
+
+  it("does not put a late confirmation in place of a newer result", async () => {
+    await openFunction();
+    answer = unconfirmed;
+    await press("Send transaction");
+    await screen.findByText("Sent, awaiting confirmation");
+    await press("Simulate");
+    await screen.findByText("Would succeed");
+    fireEvent.click(screen.getByRole("tab", { name: /^Activity/ }));
+    execution = { code: 0 };
+    await screen.findByText("con_vault.balance_of executed");
+    expect(screen.getByText("Would succeed")).toBeTruthy();
   });
 
   it("signs for the account the wallet switched to", async () => {

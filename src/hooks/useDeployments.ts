@@ -1,16 +1,16 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import type { FieldValues } from "@xian-tech/types/contract-arguments";
 
 import { compilerErrorMessage } from "../lib/compiler";
-import { displayValue } from "../lib/contract-args";
 import type { ContractFile } from "../lib/contract-files";
 import { contractStem, deploymentName } from "../lib/contract-names";
 import { deployContractSource, deploymentArguments, deploymentConstructor } from "../lib/deployment";
 import type { ChainOrigin } from "../lib/network";
-import { sendCall } from "../lib/wallet";
+import { followSent, sendCall, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
-import type { Log } from "./useActivity";
+import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
+import { useLatest } from "./useLatest";
 
 export type DeployState =
   | { status: "running"; name: string }
@@ -27,12 +27,12 @@ interface Context {
 
 /** Deployments of this session, by draft. */
 export function useDeployments({ account, networkOrigin, rpc, log, exclusively }: Context) {
-  const [deployments, setDeployments] = useState<Record<string, DeployState>>({});
+  const [deployments, attempt] = useLatest<DeployState>();
 
   /** Deploy a draft. Returns the arguments to correct, or null once it was handed over. */
   const deploy = useCallback((file: ContractFile, values: FieldValues): Record<string, string> | null => {
     const name = deploymentName(file);
-    const report = (state: DeployState) => setDeployments((current) => ({ ...current, [file.id]: state }));
+    const report = attempt(file.id);
     const fail = (error: unknown) => {
       const message = compilerErrorMessage(error);
       log("error", `Could not deploy ${name}: ${message}`);
@@ -56,6 +56,11 @@ export function useDeployments({ account, networkOrigin, rpc, log, exclusively }
       return null;
     }
 
+    const show = (result: SendCallResult) => {
+      report({ status: result.status === "pending" ? "pending" : "deployed", name, txHash: result.txHash, origin: networkOrigin });
+      logSent(log, result, name, "deployed");
+    };
+
     void exclusively(async () => {
       report({ status: "running", name });
       log("info", `Deploying ${name} to ${networkOrigin.chainId}`);
@@ -68,16 +73,13 @@ export function useDeployments({ account, networkOrigin, rpc, log, exclusively }
           constructorArgs,
           sendCall,
         });
-        const status = result.status === "pending" ? "pending" : "deployed";
-        report({ status, name, txHash: result.txHash, origin: networkOrigin });
-        log(status === "pending" ? "info" : "success", `${name} ${status === "pending" ? "is awaiting confirmation" : "deployed"}`);
-        log("result", displayValue(result, 2));
+        void followSent(rpc, result, show).catch(fail);
       } catch (error) {
         fail(error);
       }
     });
     return null;
-  }, [account, exclusively, log, networkOrigin, rpc]);
+  }, [account, attempt, exclusively, log, networkOrigin, rpc]);
 
   return { deployments, deploy };
 }

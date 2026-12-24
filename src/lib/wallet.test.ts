@@ -4,7 +4,7 @@ import { InMemoryXianProvider, type XianProviderRequest } from "@xian-tech/provi
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 
 import { executeContractCall } from "./deployment";
-import { sendCall, walletFailure } from "./wallet";
+import { followSent, sendCall, walletFailure, type SendCallResult } from "./wallet";
 
 const EXPECTED_SENDER = "a".repeat(64);
 
@@ -246,5 +246,31 @@ describe("wallet refusals in plain words", () => {
 
   it("keeps a reason that is not an error", () => {
     expect(walletFailure("offline").message).toBe("offline");
+  });
+});
+
+describe("following a sent transaction", () => {
+  const sent: SendCallResult = { status: "pending", submitted: true, admission: "accepted", finalized: false, txHash: "AB" };
+  const receipt = { success: true } as SendCallResult["receipt"];
+
+  it("shows it once more when the network confirms it", async () => {
+    const show = vi.fn();
+    await followSent({ getReceipt: async () => receipt }, sent, show);
+    expect(show.mock.calls).toEqual([[sent], [{ ...sent, status: "committed", finalized: true, receipt }]]);
+  });
+
+  it("leaves it as sent while the network does not confirm it", async () => {
+    const show = vi.fn();
+    await followSent({ getReceipt: async () => null }, sent, show);
+    expect(show.mock.calls).toEqual([[sent]]);
+  });
+
+  it("does not look for one the wallet already saw confirmed", async () => {
+    const getReceipt = vi.fn(async () => receipt);
+    const committed: SendCallResult = { ...sent, status: "committed", finalized: true, receipt };
+    const show = vi.fn();
+    await followSent({ getReceipt }, committed, show);
+    expect(show.mock.calls).toEqual([[committed]]);
+    expect(getReceipt).not.toHaveBeenCalled();
   });
 });
