@@ -77,7 +77,7 @@ describe("wallet sendCall bridge", () => {
 
     await expect(sendCall({
       chainId: "xian-elsewhere", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
-    })).rejects.toThrow("Your wallet is on xian-local. Switch it to xian-elsewhere and try again.");
+    })).rejects.toThrow("Your wallet is on xian-local. Switch it to xian-elsewhere, or disconnect and connect it again.");
     expect(provider.request.mock.calls).toEqual([[{ method: "xian_chainId" }]]);
   });
 

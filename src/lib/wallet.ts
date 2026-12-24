@@ -1,7 +1,9 @@
 import {
   assertSendCallSucceeded,
+  ConnectionClosedError,
   connectWallet,
   disconnectWallet,
+  enableWalletConnect,
   getAccounts,
   getInjectedWallet,
   getWalletInfo,
@@ -11,11 +13,13 @@ import {
   onInjectedWalletInitialized,
   signMessage,
   type SendCallResult,
+  type WalletConnectOptions,
   type WalletInfo
 } from "@xian-tech/web-kit";
 import type { WalletSendCallRequest } from "./deployment";
 
 export {
+  ConnectionClosedError,
   disconnectWallet as disconnect,
   getAccounts,
   getWalletInfo,
@@ -26,6 +30,31 @@ export {
   signMessage
 };
 export type { SendCallResult, WalletInfo };
+
+export const WALLET_URL = "https://docs.xian.technology/tools/xian-wallet-browser";
+
+export type WalletNetwork = ReturnType<WalletConnectOptions["network"]>;
+
+let network: WalletNetwork | null = null;
+
+/** The network the IDE shows. A wallet connected through WalletConnect is connected for this one. */
+export function setWalletNetwork(shown: WalletNetwork): void {
+  network = shown;
+}
+
+/** Let people connect the wallet on their phone, next to the browser extension. */
+export function offerWalletConnect(projectId: string): void {
+  enableWalletConnect({
+    projectId,
+    name: "Xian IDE",
+    description: "Write, check and deploy Xian smart contracts",
+    network: () => {
+      if (!network) throw new Error("No network selected");
+      return network;
+    },
+    walletUrl: WALLET_URL
+  });
+}
 
 const REFUSALS: readonly [RegExp, string][] = [
   [/user rejected the request/, "You declined this in your wallet."],
@@ -43,11 +72,13 @@ export function walletFailure(error: unknown): Error {
 }
 
 export async function connect(): Promise<string[]> {
-  return connectWallet().catch((error: unknown) => { throw walletFailure(error); });
+  return connectWallet().catch((error: unknown) => {
+    throw error instanceof ConnectionClosedError ? error : walletFailure(error);
+  });
 }
 
 /**
- * Submit a contract call through the injected wallet, bound to the IDE's
+ * Submit a contract call through the connected wallet, bound to the IDE's
  * chain and account. Preserve the hash if confirmation is pending, and
  * surface definite rejection or failed execution as errors.
  */
@@ -59,7 +90,7 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
   // The wallet itself compares the networks only after the approval.
   const walletChain = await wallet.getChainId().catch(() => intent.chainId);
   if (walletChain !== intent.chainId) {
-    throw new Error(`Your wallet is on ${walletChain}. Switch it to ${intent.chainId} and try again.`);
+    throw new Error(`Your wallet is on ${walletChain}. Switch it to ${intent.chainId}, or disconnect and connect it again.`);
   }
   try {
     const result = await wallet.sendCall(

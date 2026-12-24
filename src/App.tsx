@@ -24,13 +24,12 @@ import { definitionLine } from "./lib/contract-check";
 import { copyFileName } from "./lib/contract-names";
 import { EMPTY_FORM, type ConstructorForm } from "./lib/deployment";
 import { commandsFor, type CommandActions } from "./lib/ide-commands";
-import { isWalletAvailable } from "./lib/wallet";
+import { isWalletAvailable, WALLET_URL } from "./lib/wallet";
 import "./styles/tokens.css";
 import "./styles/controls.css";
 import "./styles/shell.css";
 import "./styles/panels.css";
 
-const WALLET_URL = "https://docs.xian.technology/tools/xian-wallet-browser";
 const NO_DIAGNOSTICS: never[] = [];
 
 export default function App() {

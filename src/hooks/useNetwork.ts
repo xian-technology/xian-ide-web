@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DEFAULT_RPC, normalizeRpcUrl, type ChainOrigin } from "../lib/network";
 import type { NetworkStatus } from "../lib/next-step";
+import { setWalletNetwork } from "../lib/wallet";
 import { IdeRpc } from "../lib/xian-client";
 import { useStoredState } from "./useStoredState";
 
@@ -65,6 +66,8 @@ export function useNetwork(log: (type: "success" | "error", message: string) => 
     });
     return () => { active = false; };
   }, [attempt, networkUrl, log, rpc]);
+
+  useEffect(() => setWalletNetwork(rpc.forWallet), [rpc]);
 
   useRetry(networkStatus === "offline", rpc, recordChainId);
 

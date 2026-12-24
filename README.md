@@ -2,14 +2,14 @@
 
 `xian-ide-web` is the browser-based IDE for Xian smart contracts. It pairs
 the Monaco editor with a Xian-specific theme, compiler-backed diagnostics,
-contract templates, the JS client, and the injected wallet provider so
+contract templates, the JS client, and the Xian wallet so
 contract authors can read, edit, check, simulate, deploy, and execute
 contract calls without leaving the browser.
 
 The app is a Vite + React + TypeScript single-page app. It is
 self-contained and uses the shared `@xian-tech/client` package from the
-sibling `../xian-js` checkout for local development, plus the injected
-wallet provider package.
+sibling `../xian-js` checkout for local development, plus the wallet
+connection of `@xian-tech/web-kit`.
 
 ## Browser Flow
 
@@ -50,8 +50,9 @@ profile. Enter integer and decimal arguments as text (for example
 arguments preserve their source digits when constructing wallet requests.
 
 Open the printed URL in a browser. Start a draft from a template, or open a
-deployed contract by name. Connect a Xian wallet through the injected provider
-to deploy contracts and send signed contract calls.
+deployed contract by name. Connect a Xian wallet, as
+browser extension or on your phone through WalletConnect, to deploy contracts
+and send signed contract calls.
 
 The panel on the right follows the open contract:
 
@@ -94,9 +95,10 @@ network stays readable. **Edit a copy** turns any of them into a draft.
   renders the compiler's structured diagnostics directly in Monaco. The
   architecture is tracked in
   [Rust compiler core](https://github.com/xian-technology/xian-contracting/blob/main/docs/RUST_COMPILER_CORE.md).
-- **Wallet via injected provider.** Transaction signing uses
-  `@xian-tech/provider`'s injected-wallet discovery and the user's
-  installed Xian wallet. The IDE never holds private keys.
+- **The wallet signs.** `@xian-tech/web-kit` connects the browser extension or
+  a wallet on the phone (WalletConnect). The IDE never holds private keys.
+  `VITE_WALLETCONNECT_PROJECT_ID` replaces the shared Xian project ID at build
+  time; set it empty to offer only the extension.
 - **Red means a signature.** The seal colour marks the actions that sign
   something on-chain and nothing else, so errors use a different colour.
 - **Templates are starting points.** Contract templates live in
@@ -118,7 +120,7 @@ network stays readable. **Edit a copy** turns any of them into a draft.
     - `xian-client.ts` — `@xian-tech/client` setup and helpers.
     - `compiler.ts`, `compiler-client.ts`, `deployment.ts` — WASM diagnostics,
       artifact inspection, and source-backed contract deployment.
-    - `wallet.ts` — injected-provider connection and transaction flow.
+    - `wallet.ts` — wallet connection and transaction flow.
     - `contract-check.ts`, `contract-names.ts`, `next-step.ts` — what a draft
       still needs before it can be deployed.
     - `contract-templates.ts` — starter contract templates.
@@ -147,7 +149,7 @@ testing in a browser with a Xian wallet installed.
 ## Related Docs
 
 - [`../xian-js/README.md`](../xian-js/README.md) — JS / TS SDK and provider contract
-- [`../xian-wallet-browser/README.md`](../xian-wallet-browser/README.md) — browser wallet that this IDE talks to via the injected provider
+- [`../xian-wallet-browser/README.md`](../xian-wallet-browser/README.md) — browser wallet this IDE connects to
 
 ## Static Hosting
 

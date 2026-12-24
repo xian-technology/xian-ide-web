@@ -41,6 +41,13 @@
   --radius: 8px;
   --ease: cubic-bezier(.2, .7, .1, 1);
   --shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 24px 60px -20px rgba(0, 0, 0, .45);
+
+  /* The wallet dialog of @xian-tech/web-kit. */
+  --xian-connect-surface: var(--raised);
+  --xian-connect-text: var(--ink);
+  --xian-connect-muted: var(--muted);
+  --xian-connect-line: var(--line-2);
+  --xian-connect-font: var(--font);
 }
 :root[data-theme="light"] { color-scheme: light }
 :root[data-theme="dark"] { color-scheme: dark }

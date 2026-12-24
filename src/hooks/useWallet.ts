@@ -20,14 +20,15 @@ export function useWallet() {
     return () => { stopWaiting(); stopFollowing(); };
   }, []);
 
-  const connect = useCallback(async (): Promise<Outcome<string>> => {
+  /** Ends without an account when the user closes the question which wallet to use. */
+  const connect = useCallback(async (): Promise<Outcome<string | null>> => {
     try {
       const [next] = await wallet.connect();
       if (!next) return failed("The wallet shared no account. Unlock it and try again.");
       setAccount(next);
       return done(next);
     } catch (error) {
-      return failed(error);
+      return error instanceof wallet.ConnectionClosedError ? done(null) : failed(error);
     }
   }, []);
 

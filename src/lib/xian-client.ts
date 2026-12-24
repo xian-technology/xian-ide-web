@@ -1,6 +1,7 @@
 import { XianClient, type TransactionReceipt } from "@xian-tech/client";
 
 import { DEFAULT_VM_PROFILE } from "./profile";
+import type { WalletNetwork } from "./wallet";
 
 export interface SimulationResult {
   success: boolean;
@@ -17,6 +18,11 @@ const CONFIRMATION = { timeoutMs: 60 * 60_000, pollIntervalMs: 3000 };
 /** RPC instance for one IDE network selection, including its in-flight operations. */
 export class IdeRpc {
   private readonly client: XianClient;
+  /** This network, for a wallet connected through WalletConnect. */
+  readonly forWallet: WalletNetwork = {
+    getChainId: () => this.requireChainId(),
+    waitForTx: (txHash, options) => this.client.waitForTx(txHash, options),
+  };
 
   constructor(rpcUrl: string) {
     this.client = new XianClient({ rpcUrl, vmProfile: DEFAULT_VM_PROFILE });
