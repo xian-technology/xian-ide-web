@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { displayValue, methodArgsKey, readableValue } from "../lib/contract-args";
+import { methodArgsKey, readableValue } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
 import { executeContractCall } from "../lib/deployment";
 import { failed } from "../lib/outcome";
@@ -67,7 +67,7 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
 
     await exclusively(async () => {
       report({ status: "running", mode });
-      log("info", `${mode === "send" ? "Sending" : "Simulating"} ${label}(${displayValue(kwargs)})`);
+      log("info", `${mode === "send" ? "Sending" : "Simulating"} ${label}(${readableValue(kwargs, 0)})`);
       await (mode === "send" ? send() : simulate()).catch((error: unknown) => fail(error));
     });
   }, [account, attempt, exclusively, file, log, rpc]);

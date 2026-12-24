@@ -81,10 +81,10 @@ function jsonNode(value: unknown): JsonNode {
 }
 
 /** A returned value as a contract author would write it; lists and dicts as the argument fields accept them. */
-export function readableValue(value: unknown): string {
+export function readableValue(value: unknown, indent = 2): string {
   if (value === null || value === undefined) return "None";
   if (typeof value === "boolean") return value ? "True" : "False";
-  return stringifyJson(jsonNode(value), 2);
+  return stringifyJson(jsonNode(value), indent);
 }
 
 /** Typed argument inputs, keyed by `methodArgsKey(contract, method)` then argument name. */

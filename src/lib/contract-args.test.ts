@@ -108,3 +108,8 @@ describe("showing a returned value", () => {
     expect(readableValue(value)).toBe(text);
   });
 });
+
+it("writes arguments on one line, without the wallet's wrappers", () => {
+  expect(readableValue({ amount: { __fixed__: "1.5" }, to: "alice", ids: [{ __big_int__: "9007199254740993" }] }, 0))
+    .toBe('{"amount":1.5,"to":"alice","ids":[9007199254740993]}');
+});
