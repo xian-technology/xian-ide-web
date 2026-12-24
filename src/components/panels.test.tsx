@@ -93,7 +93,7 @@ describe("using a deployed contract", () => {
   it("shows the outcome under the function", () => {
     const simulated = { "s.read": { status: "simulated" as const, chi: 1184, value: "1250.75" } };
     expect(read(contractPanel({ explorer, calls: simulated }))).toMatch(/Would succeed 1,184 chi Returns 1250.75/);
-    const refused = { "s.read": { status: "failed" as const, mode: "send" as const, message: "Rejected in the wallet." } };
+    const refused = { "s.read": { status: "failed" as const, reason: "not-executed" as const, message: "Rejected in the wallet." } };
     expect(read(contractPanel({ explorer, calls: refused }))).toContain("Not executed Rejected in the wallet.");
   });
 
@@ -102,6 +102,13 @@ describe("using a deployed contract", () => {
     const text = read(contractPanel({ networkUrl: elsewhere.rpcUrl, networkOrigin: elsewhere }));
     for (const part of ["Opened from chain-1", "Switch to Local", "Open on chain-2"]) expect(text).toContain(part);
     expect(read(contractPanel({}, { ...snapshot, origin: null }))).toContain("Opened from an unknown network");
+    const down = read(contractPanel({ networkOrigin: null, networkStatus: "offline" }));
+    expect(down).toContain("connect to its network. Try again");
+    const reset = read(contractPanel({ networkOrigin: { ...origin, chainId: "chain-2" } }));
+    expect(reset).not.toContain("Try again");
+    const mirror = { rpcUrl: "https://rpc.example.org", chainId: "chain-1" };
+    const sameChain = read(contractPanel({ networkUrl: mirror.rpcUrl, networkOrigin: mirror }));
+    for (const part of ["Opened from Local", "Switch to Local", "Open on rpc.example.org"]) expect(sameChain).toContain(part);
   });
 
   it("offers another try when the contract cannot be read", () => {

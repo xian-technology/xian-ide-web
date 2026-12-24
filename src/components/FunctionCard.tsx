@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronRight, Code } from "lucide-react";
 
 import type { ExplorerData } from "../hooks/useContractExplorer";
-import type { CallMode, CallState } from "../hooks/useContractCalls";
+import type { CallFailure, CallMode, CallState } from "../hooks/useContractCalls";
 import { signature } from "../lib/contract-check";
 import { shortId } from "../lib/format";
 import { ArgumentField } from "./ArgumentField";
@@ -25,6 +25,12 @@ interface Props {
   onShowSource: () => void;
 }
 
+const FAILURES: Record<CallFailure, string> = {
+  "would-fail": "Would fail",
+  "not-simulated": "Not simulated",
+  "not-executed": "Not executed",
+};
+
 function CallResult({ state }: { state: CallState }) {
   switch (state.status) {
     case "running":
@@ -44,7 +50,7 @@ function CallResult({ state }: { state: CallState }) {
     case "failed":
       return (
         <div className="result result-failed" role="alert">
-          <p><strong>{state.mode === "send" ? "Not executed" : "Would fail"}</strong></p>
+          <p><strong>{FAILURES[state.reason]}</strong></p>
           <p className="result-detail">{state.message}</p>
         </div>
       );

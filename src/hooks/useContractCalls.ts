@@ -10,11 +10,13 @@ import type { Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
 
 export type CallMode = "simulate" | "send";
+/** Whether the contract refused, the node could not try, or a transaction was not executed. */
+export type CallFailure = "would-fail" | "not-simulated" | "not-executed";
 export type CallState =
   | { status: "running"; mode: CallMode }
   | { status: "simulated"; chi: number; value: string }
   | { status: "sent" | "pending"; txHash?: string }
-  | { status: "failed"; mode: CallMode; message: string };
+  | { status: "failed"; reason: CallFailure; message: string };
 
 interface Context {
   account: string | null;
@@ -35,18 +37,18 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
     const label = `${file.name}.${func}`;
     const report = (state: CallState) =>
       setCalls((current) => ({ ...current, [methodArgsKey(file.id, func)]: state }));
-    const fail = (error: unknown) => {
+    const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
       const { message } = failed(error);
       log("error", `${label}: ${message}`);
-      report({ status: "failed", mode, message });
+      report({ status: "failed", reason, message });
     };
-    if (!account) return fail(new Error("Connect a wallet first."));
+    if (!account) return fail("Connect a wallet first.");
 
     const simulate = async () => {
       await rpc.requireChainId(origin.chainId);
       const result = await rpc.simulate({ sender: account, contract: file.name, function: func, kwargs });
       await rpc.requireChainId(origin.chainId);
-      if (!result.success) throw new Error(result.error ?? "The simulation failed.");
+      if (!result.success) return fail(result.error ?? "The simulation failed.", "would-fail");
       const value = readableValue(result.result);
       report({ status: "simulated", chi: result.chiUsed, value });
       log("success", `${label} simulated, ${result.chiUsed} chi`);
@@ -65,7 +67,7 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
     await exclusively(async () => {
       report({ status: "running", mode });
       log("info", `${mode === "send" ? "Sending" : "Simulating"} ${label}(${displayValue(kwargs)})`);
-      await (mode === "send" ? send() : simulate()).catch(fail);
+      await (mode === "send" ? send() : simulate()).catch((error: unknown) => fail(error));
     });
   }, [account, exclusively, file, log, rpc]);
 

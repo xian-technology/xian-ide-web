@@ -5,7 +5,7 @@ import type { CallMode } from "../hooks/useContractCalls";
 import type { IDE } from "../hooks/useIDE";
 import { buildMethodKwargs, methodArgInput, methodArgsKey, withMethodArgInput, type MethodArgInputs } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
-import { networkName } from "../lib/network";
+import { networkName, originName } from "../lib/network";
 import { FunctionCard } from "./FunctionCard";
 import { StateList } from "./StateList";
 import { Tabs } from "./Tabs";
@@ -24,6 +24,7 @@ function OtherNetwork({ ide, file }: Pick<Props, "ide" | "file">) {
   const { origin } = file;
   const [error, setError] = useState<string | null>(null);
   const elsewhere = origin !== null && origin.rpcUrl !== ide.networkUrl;
+  const here = ide.networkOrigin;
   const reopen = async () => {
     const outcome = await ide.loadContract(file.name);
     setError(outcome.ok ? null : outcome.message);
@@ -31,19 +32,19 @@ function OtherNetwork({ ide, file }: Pick<Props, "ide" | "file">) {
   if (ide.networkStatus === "connecting") return <p className="hint">Connecting to {networkName(ide.networkUrl)}…</p>;
   return (
     <div className="notice">
-      <h2>{origin ? `Opened from ${origin.chainId}` : "Opened from an unknown network"}</h2>
+      <h2>{origin ? `Opened from ${originName(origin, here)}` : "Opened from an unknown network"}</h2>
       <p>
         You can read this copy. To call the contract or look up its state,
         {elsewhere ? " switch to its network" : " connect to its network"}
-        {ide.networkOrigin ? `, or open the contract of the same name on ${ide.networkOrigin.chainId}.` : "."}
+        {here ? `, or open the contract of the same name on ${originName(here, origin)}.` : "."}
       </p>
-      {origin && (elsewhere || !ide.networkOrigin) && (
+      {origin && (elsewhere || !here) && (
         <button type="button" className="button button-ink" onClick={() => ide.changeNetwork(origin.rpcUrl)}>
           {elsewhere ? `Switch to ${networkName(origin.rpcUrl)}` : "Try again"}
         </button>
       )}
-      {ide.networkOrigin && (
-        <button type="button" className="button" onClick={() => void reopen()}>Open on {ide.networkOrigin.chainId}</button>
+      {here && (
+        <button type="button" className="button" onClick={() => void reopen()}>Open on {originName(here, origin)}</button>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>

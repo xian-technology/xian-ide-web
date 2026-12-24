@@ -30,3 +30,8 @@ export function networkName(url: string): string {
   const preset = NETWORK_PRESETS.find((candidate) => candidate.url === url);
   return preset?.name ?? (URL.parse(url)?.host || url);
 }
+
+/** The chain ID of an origin, or its address when the other origin serves the same chain. */
+export function originName({ chainId, rpcUrl }: ChainOrigin, other: ChainOrigin | null): string {
+  return chainId === other?.chainId ? networkName(rpcUrl) : chainId;
+}

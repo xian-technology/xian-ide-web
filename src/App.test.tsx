@@ -51,6 +51,7 @@ let sent: Intent[];
 let answer: (intent: Intent) => Promise<unknown>;
 /** Holds back the nodes' answers to matching endpoints or paths until `release`. */
 let held: { path: RegExp; until: Promise<void> } | null;
+let walletChain: string;
 let accountsChanged: ((accounts: string[]) => void) | undefined;
 
 const base64 = (text: string) => Buffer.from(text).toString("base64");
@@ -97,10 +98,14 @@ const committed = async () => ({
   receipt: { success: true, txHash: HASH },
 });
 
-function installWallet(accounts = [ACCOUNT]) {
+/** A wallet that shares its accounts only with a connected site, as the real one does. */
+function installWallet(accounts = [ACCOUNT], connected = false) {
   const provider = {
     request: async ({ method, params }: { method: string; params?: { intent: Intent }[] }) => {
-      if (!/send/i.test(method)) return /info/i.test(method) ? { accounts, connected: true, capabilities: { sendCall: true, expectedSender: true } } : accounts;
+      if (/requestAccounts|connect$/i.test(method)) connected = !/disconnect/i.test(method);
+      if (/chainId/i.test(method)) return walletChain;
+      if (/info/i.test(method)) return { accounts, connected, capabilities: { sendCall: true, expectedSender: true } };
+      if (!/send/i.test(method)) return connected ? accounts : [];
       const intent = (params as { intent: Intent }[])[0].intent;
       sent.push(intent);
       return answer(intent);
@@ -121,6 +126,7 @@ beforeEach(() => {
   chains = { [LOCAL]: { chainId: "chain-1", contracts: { con_vault: VAULT } } };
   simulation = { status: 0, result: 42, chi_used: 1184 };
   sent = [];
+  walletChain = "chain-1";
   held = null;
   answer = async (intent) => {
     if (intent.function === "submit_contract") chains[LOCAL].contracts[String(intent.kwargs.name)] = String(intent.kwargs.code);
@@ -297,6 +303,18 @@ describe("using a deployed contract", () => {
     await press("Simulate");
     await screen.findByText("Would fail");
     expect(sent).toEqual([]);
+  });
+
+  it("does not blame the contract when the node cannot simulate", async () => {
+    await openFunction();
+    simulation = { status: 1, result: "Simulation capacity exceeded on this node; retry later", chi_used: 0 };
+    await press("Simulate");
+    await screen.findByText("Not simulated");
+    await screen.findByText("The node is busy. Try again in a moment.");
+    chains = {};
+    await press("Simulate");
+    await screen.findByText(/Failed to fetch|did not answer|failed/i);
+    expect(screen.getByText("Not simulated")).toBeTruthy();
   });
 
   it("shows a rejection and an unconfirmed transaction where the call was made", async () => {
@@ -569,6 +587,42 @@ describe("finding the way around", () => {
     await button("Deploy con_token");
     await choose("disconnect", /^Disconnect wallet/);
     expect(await screen.findAllByRole("button", { name: "Connect wallet" })).toHaveLength(2);
+    cleanup();
+    render(<App />);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Connect wallet" })).toHaveLength(2));
+  });
+
+  it("finds a node that starts after the page", async () => {
+    const node = chains;
+    chains = {};
+    await startToken();
+    await button("Choose a network");
+    chains = node;
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Choose a network" })).toBeNull());
+    await screen.findByRole("button", { name: /^Network Local, connected/ });
+  });
+
+  it("knows the account of a wallet that is already connected", async () => {
+    installWallet([ACCOUNT], true);
+    await startToken();
+    await button("Deploy con_token");
+  });
+
+  it("follows a wallet that is locked and unlocked", async () => {
+    installWallet([ACCOUNT], true);
+    await startToken();
+    await button("Deploy con_token");
+    act(() => accountsChanged?.([]));
+    expect(screen.getAllByRole("button", { name: "Connect wallet" })).toHaveLength(2);
+    act(() => accountsChanged?.([ACCOUNT]));
+    await button("Deploy con_token");
+  });
+
+  it("notices a wallet that arrives after the page", async () => {
+    await startToken();
+    installWallet([ACCOUNT], true);
+    act(() => { window.dispatchEvent(new CustomEvent("xian#initialized", { detail: window.xianProviders?.[0] })); });
+    await button("Deploy con_token");
   });
 
   it("returns to the start page and back to a contract", async () => {

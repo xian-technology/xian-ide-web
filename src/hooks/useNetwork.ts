@@ -5,12 +5,28 @@ import type { NetworkStatus } from "../lib/next-step";
 import { IdeRpc } from "../lib/xian-client";
 import { useStoredState } from "./useStoredState";
 
+const RETRY_MS = 3000;
+
 function storedUrl(stored: unknown): string {
   return (typeof stored === "string" && normalizeRpcUrl(stored)) || DEFAULT_RPC;
 }
 
 /** What the current connection attempt found; an older attempt's answer is ignored. */
 interface Probe { attempt: number; chainId: string | null }
+
+/** Look for a node again while there is none: a local one is often started, or restarted, while the page is open. */
+function useRetry(offline: boolean, rpc: IdeRpc, onFound: (chainId: string) => void) {
+  useEffect(() => {
+    if (!offline) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    const retryLater = () => {
+      if (active) timer = setTimeout(() => void rpc.requireChainId().then(onFound, retryLater), RETRY_MS);
+    };
+    retryLater();
+    return () => { active = false; clearTimeout(timer); };
+  }, [offline, onFound, rpc]);
+}
 
 export function useNetwork(log: (type: "success" | "error", message: string) => void) {
   const [networkUrl, setNetworkUrl] = useStoredState("xian-ide-network-url", storedUrl);
@@ -49,6 +65,8 @@ export function useNetwork(log: (type: "success" | "error", message: string) => 
     });
     return () => { active = false; };
   }, [attempt, networkUrl, log, rpc]);
+
+  useRetry(networkStatus === "offline", rpc, recordChainId);
 
   return { rpc, networkUrl, networkOrigin, networkStatus, changeNetwork, recordChainId };
 }

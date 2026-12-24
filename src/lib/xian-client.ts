@@ -11,6 +11,9 @@ export interface SimulationResult {
 }
 
 /** RPC instance for one IDE network selection, including its in-flight operations. */
+/** How a node answers a simulation it had no capacity to run. */
+const BUSY_NODE = "Simulation capacity exceeded";
+
 export class IdeRpc {
   private readonly client: XianClient;
 
@@ -46,34 +49,28 @@ export class IdeRpc {
     return this.client.getStateKey(key);
   }
 
+  /** What the call would do. Throws when the node did not run it, which says nothing about the contract. */
   async simulate(payload: {
     sender: string;
     contract: string;
     function: string;
     kwargs: Record<string, unknown>;
   }): Promise<SimulationResult> {
-    try {
-      const decoded = await this.client.simulate(payload);
-      const rawStateChanges = decoded.state_changes ?? decoded.state;
-      const stateChanges =
-        rawStateChanges !== null && typeof rawStateChanges === "object" && !Array.isArray(rawStateChanges)
-          ? rawStateChanges as Record<string, unknown>
-          : undefined;
-      return {
-        success: decoded.status === 0,
-        chiUsed: Number(decoded.chi_used ?? 0),
-        result: decoded.result ?? null,
-        error: decoded.status !== 0 ? String(decoded.result ?? "Simulation failed") : undefined,
-        stateChanges,
-      };
-    } catch (error) {
-      return {
-        success: false,
-        chiUsed: 0,
-        result: null,
-        error: error instanceof Error ? error.message : String(error)
-      };
-    }
+    const decoded = await this.client.simulate(payload);
+    const failed = decoded.status !== 0;
+    if (failed && String(decoded.result).startsWith(BUSY_NODE)) throw new Error("The node is busy. Try again in a moment.");
+    const rawStateChanges = decoded.state_changes ?? decoded.state;
+    const stateChanges =
+      rawStateChanges !== null && typeof rawStateChanges === "object" && !Array.isArray(rawStateChanges)
+        ? rawStateChanges as Record<string, unknown>
+        : undefined;
+    return {
+      success: !failed,
+      chiUsed: Number(decoded.chi_used ?? 0),
+      result: decoded.result ?? null,
+      error: failed ? String(decoded.result ?? "Simulation failed") : undefined,
+      stateChanges,
+    };
   }
 
   async requireChainId(expectedChainId?: string): Promise<string> {
