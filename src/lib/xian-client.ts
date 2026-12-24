@@ -7,7 +7,6 @@ export interface SimulationResult {
   chiUsed: number;
   result: unknown;
   error?: string;
-  stateChanges?: Record<string, unknown>;
 }
 
 /** RPC instance for one IDE network selection, including its in-flight operations. */
@@ -59,17 +58,11 @@ export class IdeRpc {
     const decoded = await this.client.simulate(payload);
     const failed = decoded.status !== 0;
     if (failed && String(decoded.result).startsWith(BUSY_NODE)) throw new Error("The node is busy. Try again in a moment.");
-    const rawStateChanges = decoded.state_changes ?? decoded.state;
-    const stateChanges =
-      rawStateChanges !== null && typeof rawStateChanges === "object" && !Array.isArray(rawStateChanges)
-        ? rawStateChanges as Record<string, unknown>
-        : undefined;
     return {
       success: !failed,
       chiUsed: Number(decoded.chi_used ?? 0),
       result: decoded.result ?? null,
       error: failed ? String(decoded.result ?? "Simulation failed") : undefined,
-      stateChanges,
     };
   }
 

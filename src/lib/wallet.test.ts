@@ -81,6 +81,17 @@ describe("wallet sendCall bridge", () => {
     expect(provider.request.mock.calls).toEqual([[{ method: "xian_chainId" }]]);
   });
 
+  it("reports a transaction that is on-chain but failed", async () => {
+    installProvider({
+      status: "committed", submitted: true, admission: "accepted", finalized: true, txHash: "ab12",
+      receipt: { success: false, txHash: "ab12", message: "AssertionError('Too late')" },
+    }, true);
+
+    await expect(sendCall({
+      chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "con_sale", function: "buy", kwargs: {},
+    })).rejects.toThrow("Too late");
+  });
+
   it("leaves the network to a wallet that does not tell its own", async () => {
     const provider = installProvider(undefined, true);
     const answer = provider.request.getMockImplementation()!;

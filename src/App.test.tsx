@@ -305,6 +305,14 @@ describe("using a deployed contract", () => {
     expect(sent).toEqual([]);
   });
 
+  it("shows a returned zero as a value", async () => {
+    await openFunction();
+    simulation = { status: 0, result: 0, chi_used: 20 };
+    await press("Simulate");
+    await screen.findByText("Would succeed");
+    expect(screen.getByText("0", { selector: "pre" })).toBeTruthy();
+  });
+
   it("does not blame the contract when the node cannot simulate", async () => {
     await openFunction();
     simulation = { status: 1, result: "Simulation capacity exceeded on this node; retry later", chi_used: 0 };
