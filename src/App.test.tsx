@@ -244,6 +244,23 @@ describe("writing a contract and putting it on-chain", () => {
     expect(screen.getByText("con_token deployed").closest("li")?.dataset.type).toBe("success");
   });
 
+  it("says why a deployment failed, in the wallet or later on the network", async () => {
+    installWallet();
+    answer = async () => { throw new Error("user rejected the request"); };
+    await startToken();
+    await connectWallet();
+    await press("Deploy con_token");
+    await screen.findByText("con_token was not deployed");
+    expect(screen.getByText("You declined this in your wallet.")).toBeTruthy();
+    answer = unconfirmed;
+    await press("Deploy con_token");
+    await screen.findByText("con_token was sent");
+    execution = { code: 1, data: base64(JSON.stringify({ status: 1, result: "AssertionError('Name taken.')" })) };
+    await screen.findByText("con_token was not deployed");
+    expect(screen.getByText(/Name taken\./)).toBeTruthy();
+    expect(await button("Deploy con_token")).toBeTruthy();
+  });
+
   it("does not call edited code compiled before it was checked", async () => {
     await startToken();
     fireEvent.change(source(), { target: { value: `${source().value}\n` } });
