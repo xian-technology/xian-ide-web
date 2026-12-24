@@ -13,10 +13,12 @@ interface Props {
   file: ContractFile;
   theme: Theme;
   diagnostics: readonly EditorDiagnostic[];
-  onChange: (code: string) => void;
+  /** An edit, with the id of the file whose text changed. */
+  onChange: (id: string, code: string) => void;
   onReady: (codeEditor: CodeEditor | null) => void;
 }
 
+const FILES = "xian-ide://files/";
 const FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace';
 
 const OPTIONS: editor.IStandaloneEditorConstructionOptions = {
@@ -81,7 +83,7 @@ export function ContractEditor({ file, theme, diagnostics, onChange, onReady }: 
     <Editor
       theme={editorTheme(theme)}
       language="python"
-      path={`xian-ide://files/${file.id}`}
+      path={`${FILES}${file.id}`}
       value={file.code}
       loading={<span className="loading">Loading editor…</span>}
       beforeMount={defineEditorThemes}
@@ -90,7 +92,11 @@ export function ContractEditor({ file, theme, diagnostics, onChange, onReady }: 
         onReady(codeEditor);
         void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
       }}
-      onChange={(code) => { if (code !== undefined && code !== file.code) onChange(code); }}
+      // While files are switched, the editor still reports to the previous file's handler. The model knows whose text it is.
+      onChange={(code) => {
+        const model = mounted?.codeEditor.getModel();
+        if (model && code !== undefined) onChange(model.uri.toString().slice(FILES.length), code);
+      }}
       options={{ ...OPTIONS, readOnly: file.fromChain, domReadOnly: file.fromChain, ariaLabel: `Source of ${file.name}` }}
     />
   );

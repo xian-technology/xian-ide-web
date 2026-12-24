@@ -174,7 +174,7 @@ export default function App() {
                     file={activeFile}
                     theme={theme}
                     diagnostics={ide.check?.diagnostics ?? NO_DIAGNOSTICS}
-                    onChange={(code) => ide.updateDraft(activeFile.id, { code })}
+                    onChange={(id, code) => ide.updateDraft(id, { code })}
                     onReady={setEditor}
                   />
                 </div>

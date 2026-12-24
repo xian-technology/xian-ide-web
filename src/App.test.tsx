@@ -12,13 +12,13 @@ vi.setConfig({ testTimeout: 30_000 });
 /** Monaco needs a real browser. What it shows and reports is a text field to the rest of the page. */
 vi.mock("./editor/ContractEditor", () => ({
   ContractEditor: ({ file, diagnostics, onChange }: {
-    file: { name: string; code: string; fromChain: boolean };
+    file: { id: string; name: string; code: string; fromChain: boolean };
     diagnostics: readonly { message: string }[];
-    onChange: (code: string) => void;
+    onChange: (id: string, code: string) => void;
   }) => (
     <textarea
       aria-label="Source" value={file.code} readOnly={file.fromChain} data-marks={diagnostics.length}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => onChange(file.id, event.target.value)}
     />
   ),
 }));
