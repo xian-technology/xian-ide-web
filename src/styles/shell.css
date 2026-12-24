@@ -140,9 +140,13 @@
   .button:not(.button-small), .input, .icon-button { min-height: 38px }
   .icon-button { min-width: 38px }
   .input-with-button .icon-button { top: 0; right: 0 }
-  .input, .input.mono, .state-prompt input { font-size: 16px }
   .toasts { bottom: 68px }
   .mobile-nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg-side); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom) }
   .mobile-nav button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; color: var(--muted); font-size: 11.5px; font-weight: 560 }
   .mobile-nav [aria-current="true"] { color: var(--ink) }
+}
+
+/* iOS zooms into the page, and stays there, when a smaller field is focused. The editor types into a hidden one. */
+@media (pointer: coarse) {
+  input, textarea, .monaco-editor .inputarea { font-size: 16px !important }
 }
