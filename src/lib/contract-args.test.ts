@@ -101,6 +101,8 @@ describe("showing a returned value", () => {
     [true, "True"],
     [false, "False"],
     [{}, "{}"],
+    [{ rate: { __fixed__: "2.50" }, ids: [{ __big_int__: "9007199254740993" }, 9007199254740993n, "7"], open: true, by: null },
+      '{\n  "rate": 2.50,\n  "ids": [\n    9007199254740993,\n    9007199254740993,\n    "7"\n  ],\n  "open": true,\n  "by": null\n}'],
     [{ a: 1, __fixed__: "2" }, '{\n  "a": 1,\n  "__fixed__": "2"\n}'],
   ])("shows value %# as contract source", (value, text) => {
     expect(readableValue(value)).toBe(text);

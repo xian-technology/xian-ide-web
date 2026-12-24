@@ -1,4 +1,5 @@
 import { encodeRuntime, fixed, parseContractJson } from "@xian-tech/client";
+import { json, stringifyJson, type JsonNode } from "@xian-tech/types/contract-arguments";
 import { DEFAULT_VM_PROFILE } from "./profile";
 
 type ArgParseResult =
@@ -62,16 +63,28 @@ export function displayValue(value: unknown, indent?: number): string {
 
 const NUMBER_WRAPPERS = ["__fixed__", "__big_int__"];
 
-/** A returned value as a contract author would write it. */
+/** The exact digits of a number too large or too precise for a JavaScript number. */
+function exactNumber(value: object): string | null {
+  const [entry, ...others] = Object.entries(value);
+  return entry && others.length === 0 && NUMBER_WRAPPERS.includes(entry[0]) ? String(entry[1]) : null;
+}
+
+function jsonNode(value: unknown): JsonNode {
+  if (value === null || value === undefined) return json.null();
+  if (typeof value === "boolean") return json.bool(value);
+  if (typeof value === "number" || typeof value === "bigint") return json.num(String(value));
+  if (Array.isArray(value)) return json.arr(value.map(jsonNode));
+  if (typeof value !== "object") return json.str(String(value));
+  const digits = exactNumber(value);
+  if (digits !== null) return json.num(digits);
+  return json.obj(Object.entries(value).map(([key, item]) => [key, jsonNode(item)]));
+}
+
+/** A returned value as a contract author would write it; lists and dicts as the argument fields accept them. */
 export function readableValue(value: unknown): string {
   if (value === null || value === undefined) return "None";
   if (typeof value === "boolean") return value ? "True" : "False";
-  if (typeof value === "bigint") return value.toString();
-  if (typeof value === "object") {
-    const [entry, ...others] = Object.entries(value);
-    if (entry && others.length === 0 && NUMBER_WRAPPERS.includes(entry[0])) return String(entry[1]);
-  }
-  return displayValue(value, 2);
+  return stringifyJson(jsonNode(value), 2);
 }
 
 /** Typed argument inputs, keyed by `methodArgsKey(contract, method)` then argument name. */
