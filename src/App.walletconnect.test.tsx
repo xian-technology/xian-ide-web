@@ -16,6 +16,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
+  Element.prototype.scrollIntoView = () => {};
   HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
   HTMLDialogElement.prototype.close = function close() { this.open = false; this.dispatchEvent(new Event("close")); };
   offerWalletConnect("project");
@@ -77,5 +78,7 @@ it("closes without a complaint and can be opened again", async () => {
   await waitFor(() => expect(dialog()).toBeFalsy());
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.queryByText(/closed the wallet connection|No Xian wallet/)).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: /Activity/ }));
+  expect(screen.queryByText(/Wallet connected/)).toBeNull();
   await connect();
 });

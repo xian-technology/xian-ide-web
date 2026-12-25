@@ -29,8 +29,8 @@ export function useIDE() {
 
   const connectWallet = useCallback(async () => {
     const outcome = await connect();
-    if (outcome.ok) log("success", `Wallet connected: ${outcome.value}`);
-    else log("error", `Wallet: ${outcome.message}`);
+    if (!outcome.ok) log("error", `Wallet: ${outcome.message}`);
+    else if (outcome.value) log("success", `Wallet connected: ${outcome.value}`);
     return outcome;
   }, [connect, log]);
 
