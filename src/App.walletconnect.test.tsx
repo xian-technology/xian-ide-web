@@ -61,6 +61,8 @@ it("connects the extension when the user picks it", async () => {
   dialogButton("Browser extension").click();
 
   await screen.findByRole("button", { name: `Wallet ${ACCOUNT}` });
+  fireEvent.click(screen.getByRole("tab", { name: /Activity/ }));
+  expect(screen.getByText(`Wallet connected: ${ACCOUNT}`)).toBeTruthy();
 });
 
 it("says when the network a wallet would connect for is down", async () => {

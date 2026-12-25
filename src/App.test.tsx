@@ -693,4 +693,6 @@ it("explains how to get a wallet when there is none", async () => {
   await connectWallet();
   await screen.findByText("No Xian wallet found in this browser.");
   expect(await button("Get the wallet")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: /Activity/ }));
+  expect(screen.getByText(/^Wallet: /)).toBeTruthy();
 });
