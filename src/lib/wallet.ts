@@ -65,9 +65,33 @@ const REFUSALS: readonly [RegExp, string][] = [
   [/cannot cover the chi_supplied fee/, "The account has too little XIAN to pay the transaction fee."],
 ];
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Provider codes a wallet answers with before it signs anything. */
+const REFUSAL_CODES: readonly unknown[] = [4001, 4100, 4200, 4901];
+/** The same without a code, which WalletConnect does not carry over from a phone. */
+const REFUSED_BEFORE_SIGNING = /^(this transaction would fail|walletconnect cannot carry this call|wallet account does not match)/i;
+
+/** The wallet gave no clear answer, so the transaction may be on its way. */
+export class UnansweredError extends Error {
+  constructor(reason: string) {
+    super(`The transaction may have been sent. Check before you send it again. The wallet reported: ${reason}`);
+  }
+}
+
+function sendingFailure(error: unknown): Error {
+  const reason = messageOf(error);
+  const refused = REFUSAL_CODES.includes(Object(error).code)
+    || REFUSED_BEFORE_SIGNING.test(reason)
+    || REFUSALS.some(([pattern]) => pattern.test(reason));
+  return refused ? walletFailure(error) : new UnansweredError(reason);
+}
+
 /** Why the wallet did not do it, in plain words where the wallet speaks in its own. */
 export function walletFailure(error: unknown): Error {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = messageOf(error);
   return new Error(REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? message);
 }
 
@@ -92,11 +116,11 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
   if (walletChain !== intent.chainId) {
     throw new Error(`Your wallet is on ${walletChain}. Switch it to ${intent.chainId}, or disconnect and connect it again.`);
   }
+  const result = await wallet.sendCall(
+    chi === undefined ? intent : { ...intent, chiSupplied: chi },
+    { mode: "checktx", waitForTx: true }
+  ).catch((error: unknown) => { throw sendingFailure(error); }) as SendCallResult;
   try {
-    const result = await wallet.sendCall(
-      chi === undefined ? intent : { ...intent, chiSupplied: chi },
-      { mode: "checktx", waitForTx: true }
-    ) as SendCallResult;
     if (result.status !== "pending" || !result.txHash) assertSendCallSucceeded(result);
     return result;
   } catch (error) {

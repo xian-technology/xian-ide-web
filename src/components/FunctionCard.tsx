@@ -29,6 +29,7 @@ const FAILURES: Record<CallFailure, string> = {
   "would-fail": "Would fail",
   "not-simulated": "Not simulated",
   "not-executed": "Not executed",
+  unanswered: "No answer from the wallet",
 };
 
 function CallResult({ state }: { state: CallState }) {

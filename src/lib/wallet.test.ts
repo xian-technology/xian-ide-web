@@ -4,7 +4,7 @@ import { InMemoryXianProvider, type XianProviderRequest } from "@xian-tech/provi
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 
 import { executeContractCall } from "./deployment";
-import { followSent, sendCall, walletFailure, type SendCallResult } from "./wallet";
+import { followSent, sendCall, UnansweredError, walletFailure, type SendCallResult } from "./wallet";
 
 const EXPECTED_SENDER = "a".repeat(64);
 
@@ -216,6 +216,54 @@ describe("wallet sendCall bridge", () => {
       function: "transfer",
       kwargs: { amount: 1, to: "bob" },
     })).rejects.toThrow(message);
+  });
+
+  it.each([
+    ["Failed to fetch", undefined],
+    ["WalletConnect session is disconnected", 4900],
+    ["Internal error", -32000],
+  ])("does not say a call was refused when the wallet did not: %s", async (message, code) => {
+    const provider = installProvider(undefined, true);
+    const answer = provider.request.getMockImplementation()!;
+    provider.request.mockImplementation(async (request) => {
+      if (request.method === "xian_sendCall") throw Object.assign(new Error(message), { code });
+      return answer(request);
+    });
+    const sent = sendCall({
+      chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
+    });
+    await expect(sent).rejects.toBeInstanceOf(UnansweredError);
+    await expect(sent).rejects.toThrow(`may have been sent. Check before you send it again. The wallet reported: ${message}`);
+  });
+
+  it("takes an error that is only a text for no answer", async () => {
+    const provider = installProvider(undefined, true);
+    const answer = provider.request.getMockImplementation()!;
+    provider.request.mockImplementation((request) => request.method === "xian_sendCall" ? Promise.reject("gone") : answer(request));
+    await expect(sendCall({
+      chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
+    })).rejects.toThrow("The wallet reported: gone");
+  });
+
+  it.each([
+    ["user rejected the request", undefined, "You declined this in your wallet."],
+    ["This transaction would fail: Too late.", undefined, "This transaction would fail: Too late."],
+    ["WalletConnect cannot carry this call unchanged", undefined, "WalletConnect cannot carry this call unchanged"],
+    ["Wallet account does not match the expected sender. Review the call and try again.", -32000, "Wallet account does not match the expected sender. Review the call and try again."],
+    ["site is not connected to this wallet", 4100, "site is not connected to this wallet"],
+    ["provider is connected to a different chain", 4901, "provider is connected to a different chain"],
+  ])("knows that nothing was sent: %s (%s)", async (message, code, shown) => {
+    const provider = installProvider(undefined, true);
+    const answer = provider.request.getMockImplementation()!;
+    provider.request.mockImplementation(async (request) => {
+      if (request.method === "xian_sendCall") throw Object.assign(new Error(message), { code });
+      return answer(request);
+    });
+    const sent = sendCall({
+      chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
+    });
+    await expect(sent).rejects.not.toBeInstanceOf(UnansweredError);
+    await expect(sent).rejects.toHaveProperty("message", shown);
   });
 
   it("refuses to send when no wallet extension is injected", async () => {

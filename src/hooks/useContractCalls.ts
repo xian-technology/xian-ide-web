@@ -4,15 +4,15 @@ import { methodArgsKey, readableValue } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
 import { executeContractCall } from "../lib/deployment";
 import { failed } from "../lib/outcome";
-import { followSent, sendCall, type SendCallResult } from "../lib/wallet";
+import { followSent, sendCall, UnansweredError, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
 import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
 import { useLatest } from "./useLatest";
 
 export type CallMode = "simulate" | "send";
-/** Whether the contract refused, the node could not try, or a transaction was not executed. */
-export type CallFailure = "would-fail" | "not-simulated" | "not-executed";
+/** Whether the contract refused, the node could not try, a transaction was not executed, or nobody knows. */
+export type CallFailure = "would-fail" | "not-simulated" | "not-executed" | "unanswered";
 export type CallState =
   | { status: "running"; mode: CallMode }
   | { status: "simulated"; chi: number; value: string }
@@ -40,7 +40,7 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
     const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
       const { message } = failed(error);
       log("error", `${label}: ${message}`);
-      report({ status: "failed", reason, message });
+      report({ status: "failed", reason: error instanceof UnansweredError ? "unanswered" : reason, message });
     };
     if (!account) return fail("Connect a wallet first.");
 

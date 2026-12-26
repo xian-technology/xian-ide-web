@@ -6,7 +6,7 @@ import type { ContractFile } from "../lib/contract-files";
 import { contractStem, deploymentName } from "../lib/contract-names";
 import { deployContractSource, deploymentArguments, deploymentConstructor } from "../lib/deployment";
 import type { ChainOrigin } from "../lib/network";
-import { followSent, sendCall, type SendCallResult } from "../lib/wallet";
+import { followSent, sendCall, UnansweredError, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
 import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
@@ -15,7 +15,7 @@ import { useLatest } from "./useLatest";
 export type DeployState =
   | { status: "running"; name: string }
   | { status: "deployed" | "pending"; name: string; txHash?: string; origin: ChainOrigin }
-  | { status: "failed"; name: string; message: string };
+  | { status: "failed"; name: string; message: string; unanswered: boolean };
 
 interface Context {
   account: string | null;
@@ -35,8 +35,9 @@ export function useDeployments({ account, networkOrigin, rpc, log, exclusively }
     const report = attempt(file.id);
     const fail = (error: unknown) => {
       const message = compilerErrorMessage(error);
-      log("error", `Could not deploy ${name}: ${message}`);
-      report({ status: "failed", name, message });
+      const unanswered = error instanceof UnansweredError;
+      log("error", `${unanswered ? "No answer about" : "Could not deploy"} ${name}: ${message}`);
+      report({ status: "failed", name, message, unanswered });
     };
     if (!account || !networkOrigin) {
       fail(new Error(account ? "Connect to a network first." : "Connect a wallet first."));

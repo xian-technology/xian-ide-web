@@ -252,6 +252,10 @@ describe("writing a contract and putting it on-chain", () => {
     await press("Deploy con_token");
     await screen.findByText("con_token was not deployed");
     expect(screen.getByText("You declined this in your wallet.")).toBeTruthy();
+    answer = async () => { throw new Error("The connection broke."); };
+    await press("Deploy con_token");
+    await screen.findByText("No answer from the wallet about con_token");
+    expect(screen.queryByText("con_token was not deployed")).toBeNull();
     answer = unconfirmed;
     await press("Deploy con_token");
     await screen.findByText("con_token was sent");
@@ -357,9 +361,15 @@ describe("using a deployed contract", () => {
 
   it("shows a rejection and an unconfirmed transaction where the call was made", async () => {
     await openFunction();
-    answer = async () => { throw new Error("The request was rejected."); };
+    answer = async () => { throw new Error("user rejected the request"); };
     await press("Send transaction");
-    await screen.findByText("The request was rejected.");
+    await screen.findByText("You declined this in your wallet.");
+    expect(screen.getByText("Not executed")).toBeTruthy();
+    answer = async () => { throw new Error("The connection broke."); };
+    await press("Send transaction");
+    await screen.findByText("No answer from the wallet");
+    expect(screen.queryByText("Not executed")).toBeNull();
+    expect(screen.getByText(/may have been sent.*The connection broke\./)).toBeTruthy();
     answer = unconfirmed;
     await press("Send transaction");
     await screen.findByText("Sent, awaiting confirmation");

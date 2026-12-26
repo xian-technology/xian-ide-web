@@ -55,7 +55,7 @@ function Progress({ state }: { state: DeployState }) {
   if (state.status === "failed") {
     return (
       <div className="result result-failed" role="alert">
-        <p><CircleAlert size={15} aria-hidden="true" /> <strong>{state.name} was not deployed</strong></p>
+        <p><CircleAlert size={15} aria-hidden="true" /> <strong>{state.unanswered ? `No answer from the wallet about ${state.name}` : `${state.name} was not deployed`}</strong></p>
         <p className="result-detail">{state.message}</p>
       </div>
     );
