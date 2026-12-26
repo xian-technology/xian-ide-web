@@ -12,7 +12,8 @@ const storedId = (stored: unknown) => (typeof stored === "string" ? stored : nul
 
 /** The drafts and on-chain snapshots kept in this browser. */
 export function useContractFiles() {
-  const [files, setFiles] = useStoredState("xian-ide-files", restoreContractFiles);
+  // Every tab writes the whole list: without the others' changes it would erase them.
+  const [files, setFiles] = useStoredState("xian-ide-files", restoreContractFiles, { followTabs: true });
   const [selectedId, setActiveFileId] = useStoredState("xian-ide-active-file", storedId);
   const activeFile = files.find(({ id }) => id === selectedId) ?? null;
 
