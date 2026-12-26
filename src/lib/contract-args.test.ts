@@ -27,6 +27,12 @@ describe("V2 call arguments", () => {
     expect(parseArg("ordinary text", "Any", "text")).toEqual({ ok: true, value: "ordinary text" });
   });
 
+  it("asks for a point when a decimal has a comma", () => {
+    for (const text of ["1,5", "1,000"]) {
+      expect(parseArg(text, "decimal", "amount")).toEqual({ ok: false, message: "amount: Use a point for decimals, like 1.5, and no commas." });
+    }
+  });
+
   it("keeps empty optional numeric input unset and untyped text untrimmed", () => {
     expect(parseArg("", "int", "amount")).toEqual({ ok: true, value: null });
     expect(parseArg("  ", "decimal", "amount")).toEqual({ ok: true, value: null });

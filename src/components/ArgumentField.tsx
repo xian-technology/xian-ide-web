@@ -36,6 +36,7 @@ export function ArgumentField({ id, name, type, value, hint, error, onChange }: 
           placeholder={hint ?? PLACEHOLDERS[type.toLowerCase().split("[", 1)[0] ?? ""]}
           autoComplete="off"
           spellCheck={false}
+          data-decimal={type.toLowerCase() === "decimal" || undefined}
           onChange={(event) => onChange(event.target.value)}
         />
       )}

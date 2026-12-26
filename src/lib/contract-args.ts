@@ -1,4 +1,4 @@
-import { encodeRuntime, fixed, parseContractJson } from "@xian-tech/client";
+import { encodeRuntime, fixed, NO_COMMAS, parseContractJson } from "@xian-tech/client";
 import { json, stringifyJson, type JsonNode } from "@xian-tech/types/contract-arguments";
 import { DEFAULT_VM_PROFILE } from "./profile";
 
@@ -14,7 +14,9 @@ function exactInteger(text: string): bigint {
 function argumentValue(text: string, type: string): unknown {
   switch (type) {
     case "int": return exactInteger(text);
-    case "decimal": return fixed(text);
+    case "decimal":
+      if (text.includes(",")) throw new Error(NO_COMMAS);
+      return fixed(text);
     case "bool": {
       if (text.toLowerCase() === "true") return true;
       if (text.toLowerCase() === "false") return false;

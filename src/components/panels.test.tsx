@@ -54,6 +54,7 @@ describe("deploying a draft", () => {
     const markup = deployPanel({ check: broken });
     expect(submitLabel(markup)).toBe("Show the problem");
     expect(read(markup)).toContain("start decimal");
+    expect(markup.match(/data-decimal/g)).toHaveLength(1);
   });
 
   it("puts an argument error next to its field", () => {
