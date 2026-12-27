@@ -6,7 +6,7 @@ import type { ContractFile } from "../lib/contract-files";
 import { contractStem, deploymentName } from "../lib/contract-names";
 import { deployContractSource, deploymentArguments, deploymentConstructor } from "../lib/deployment";
 import type { ChainOrigin } from "../lib/network";
-import { followSent, sendCall, UnansweredError, type SendCallResult } from "../lib/wallet";
+import { followSent, sendCall, UnconfirmedError, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
 import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
@@ -35,7 +35,7 @@ export function useDeployments({ account, networkOrigin, rpc, log, exclusively }
     const report = attempt(file.id);
     const fail = (error: unknown) => {
       const message = compilerErrorMessage(error);
-      const unanswered = error instanceof UnansweredError;
+      const unanswered = error instanceof UnconfirmedError;
       log("error", `${unanswered ? "No answer about" : "Could not deploy"} ${name}: ${message}`);
       report({ status: "failed", name, message, unanswered });
     };

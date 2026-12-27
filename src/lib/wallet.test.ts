@@ -4,7 +4,7 @@ import { InMemoryXianProvider, type XianProviderRequest } from "@xian-tech/provi
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 
 import { executeContractCall } from "./deployment";
-import { followSent, sendCall, UnansweredError, walletFailure, type SendCallResult } from "./wallet";
+import { followSent, sendCall, UnconfirmedError, type SendCallResult } from "./wallet";
 
 const EXPECTED_SENDER = "a".repeat(64);
 
@@ -203,7 +203,7 @@ describe("wallet sendCall bridge", () => {
     ["is refused by a full mempool", { submitted: false, admission: "unknown", finalized: false,
       message: "Mempool full" }, "Mempool full"],
     ["has no execution receipt", { submitted: true, admission: "accepted", finalized: true },
-      "execution receipt was unavailable"],
+      "no block has confirmed it yet"],
     ["runs out of chi after the state changed", { submitted: true, admission: "accepted", finalized: true,
       receipt: { success: false, message: "'Out of chi.'" } },
       OUT_OF_CHI_MESSAGE],
@@ -232,7 +232,7 @@ describe("wallet sendCall bridge", () => {
     const sent = sendCall({
       chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
     });
-    await expect(sent).rejects.toBeInstanceOf(UnansweredError);
+    await expect(sent).rejects.toBeInstanceOf(UnconfirmedError);
     await expect(sent).rejects.toThrow(`may have been sent. Check before you send it again. The wallet reported: ${message}`);
   });
 
@@ -262,7 +262,7 @@ describe("wallet sendCall bridge", () => {
     const sent = sendCall({
       chainId: "xian-local", expectedSender: EXPECTED_SENDER, contract: "currency", function: "transfer", kwargs: {},
     });
-    await expect(sent).rejects.not.toBeInstanceOf(UnansweredError);
+    await expect(sent).rejects.not.toBeInstanceOf(UnconfirmedError);
     await expect(sent).rejects.toHaveProperty("message", shown);
   });
 
@@ -275,25 +275,6 @@ describe("wallet sendCall bridge", () => {
       function: "transfer",
       kwargs: { amount: 1, to: "bob" },
     })).rejects.toThrow("wallet extension not detected");
-  });
-});
-
-describe("wallet refusals in plain words", () => {
-  it.each([
-    ["user rejected the request", "You declined this in your wallet."],
-    ["approval dismissed", "The wallet window was closed before you answered."],
-    ["wallet is locked", "Your wallet is locked. Unlock it and try again."],
-    ["a connect request from this site is already pending", "Your wallet is still waiting for an answer. Look for its open window."],
-    ["too many requests from this site are already pending", "Your wallet is still waiting for an answer. Look for its open window."],
-    ["wallet account or network changed after this request was reviewed", "The account or network in your wallet changed in the meantime. Try again."],
-    ["TransactionException: Transaction sender's balance cannot cover the chi_supplied fee reservation", "The account has too little XIAN to pay the transaction fee."],
-    ["AssertionError('Insufficient balance')", "AssertionError('Insufficient balance')"],
-  ])("%s", (message, shown) => {
-    expect(walletFailure(new Error(message)).message).toBe(shown);
-  });
-
-  it("keeps a reason that is not an error", () => {
-    expect(walletFailure("offline").message).toBe("offline");
   });
 });
 

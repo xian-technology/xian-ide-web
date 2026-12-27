@@ -11,7 +11,10 @@ import {
   onAccountsChanged,
   onChainChanged,
   onInjectedWalletInitialized,
+  sendingFailure,
   signMessage,
+  UnconfirmedError,
+  walletFailure,
   type SendCallResult,
   type WalletConnectOptions,
   type WalletInfo
@@ -27,7 +30,8 @@ export {
   onAccountsChanged,
   onChainChanged,
   onInjectedWalletInitialized as onWalletArrived,
-  signMessage
+  signMessage,
+  UnconfirmedError
 };
 export type { SendCallResult, WalletInfo };
 
@@ -54,45 +58,6 @@ export function offerWalletConnect(projectId: string): void {
     },
     walletUrl: WALLET_URL
   });
-}
-
-const REFUSALS: readonly [RegExp, string][] = [
-  [/user rejected the request/, "You declined this in your wallet."],
-  [/approval dismissed/, "The wallet window was closed before you answered."],
-  [/wallet is locked/, "Your wallet is locked. Unlock it and try again."],
-  [/already pending/, "Your wallet is still waiting for an answer. Look for its open window."],
-  [/changed after this request was reviewed/, "The account or network in your wallet changed in the meantime. Try again."],
-  [/cannot cover the chi_supplied fee/, "The account has too little XIAN to pay the transaction fee."],
-];
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Provider codes a wallet answers with before it signs anything. */
-const REFUSAL_CODES: readonly unknown[] = [4001, 4100, 4200, 4901];
-/** The same without a code, which WalletConnect does not carry over from a phone. */
-const REFUSED_BEFORE_SIGNING = /^(this transaction would fail|walletconnect cannot carry this call|wallet account does not match)/i;
-
-/** The wallet gave no clear answer, so the transaction may be on its way. */
-export class UnansweredError extends Error {
-  constructor(reason: string) {
-    super(`The transaction may have been sent. Check before you send it again. The wallet reported: ${reason}`);
-  }
-}
-
-function sendingFailure(error: unknown): Error {
-  const reason = messageOf(error);
-  const refused = REFUSAL_CODES.includes(Object(error).code)
-    || REFUSED_BEFORE_SIGNING.test(reason)
-    || REFUSALS.some(([pattern]) => pattern.test(reason));
-  return refused ? walletFailure(error) : new UnansweredError(reason);
-}
-
-/** Why the wallet did not do it, in plain words where the wallet speaks in its own. */
-export function walletFailure(error: unknown): Error {
-  const message = messageOf(error);
-  return new Error(REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? message);
 }
 
 export async function connect(): Promise<string[]> {
@@ -124,7 +89,7 @@ export async function sendCall({ chi, ...intent }: WalletSendCallRequest): Promi
     if (result.status !== "pending" || !result.txHash) assertSendCallSucceeded(result);
     return result;
   } catch (error) {
-    throw walletFailure(error);
+    throw error instanceof UnconfirmedError ? error : walletFailure(error);
   }
 }
 

@@ -4,7 +4,7 @@ import { methodArgsKey, readableValue } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
 import { executeContractCall } from "../lib/deployment";
 import { failed } from "../lib/outcome";
-import { followSent, sendCall, UnansweredError, type SendCallResult } from "../lib/wallet";
+import { followSent, sendCall, UnconfirmedError, type SendCallResult } from "../lib/wallet";
 import type { IdeRpc } from "../lib/xian-client";
 import { logSent, type Log } from "./useActivity";
 import type { Exclusively } from "./useExclusive";
@@ -40,7 +40,7 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
     const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
       const { message } = failed(error);
       log("error", `${label}: ${message}`);
-      report({ status: "failed", reason: error instanceof UnansweredError ? "unanswered" : reason, message });
+      report({ status: "failed", reason: error instanceof UnconfirmedError ? "unanswered" : reason, message });
     };
     if (!account) return fail("Connect a wallet first.");
 
