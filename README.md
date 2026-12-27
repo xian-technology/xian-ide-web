@@ -104,6 +104,10 @@ fallback to `index.html`. The RPC must be reachable from the browser over HTTPS 
 allow the site's origin if it is hosted elsewhere. Users must select the same network
 in their wallet before they sign.
 
+Send the security headers with every page, so that it runs only its own scripts and no
+other site can put it into a frame. Netlify and Cloudflare Pages read them from
+`dist/_headers`; for nginx, include `nginx.conf` in the `server` block.
+
 ## Principles
 
 - **Everything runs in the browser.** This repo owns no server component.
