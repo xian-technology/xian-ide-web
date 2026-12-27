@@ -10,7 +10,7 @@ import {
   getCompilerVersion,
   toEditorDiagnostic,
 } from "./compiler";
-import { TEMPLATES } from "./contract-templates";
+import { TEMPLATES, TOKEN_CONTRACT } from "./contract-templates";
 
 const COMPLEX_LEDGER_SOURCE = `
 LedgerEvent = LogEvent(
@@ -139,6 +139,17 @@ describe("WASM compiler integration", () => {
   it.each(TEMPLATES)("compiles the $name template without a finding", ({ code }) => {
     expect(diagnoseContract("con_template", code)).toEqual([]);
     expect(compileContractArtifacts("con_template", code).vm_ir_json).toBeTruthy();
+  });
+
+  it("offers a token with everything XSC-001 asks for", () => {
+    const ir = compileContractArtifacts("con_token", TOKEN_CONTRACT).vm_ir_json;
+    const wanted = [
+      "token_name", "token_symbol", "token_logo_url", "token_logo_svg", "token_website", "total_supply",
+      "Transfer", "Approve", "lowercase hex",
+    ];
+    expect(wanted.filter((part) => !ir.includes(part))).toEqual([]);
+    expect(TOKEN_CONTRACT.match(/TransferEvent\(\{/g)).toHaveLength(2);
+    expect(TOKEN_CONTRACT.match(/ApproveEvent\(\{/g)).toHaveLength(1);
   });
 
   it("exposes stable compiler metadata to the browser bundle", () => {

@@ -251,7 +251,7 @@ describe("wallet sendCall bridge", () => {
     ["WalletConnect cannot carry this call unchanged", undefined, "WalletConnect cannot carry this call unchanged"],
     ["Wallet account does not match the expected sender. Review the call and try again.", -32000, "Wallet account does not match the expected sender. Review the call and try again."],
     ["site is not connected to this wallet", 4100, "site is not connected to this wallet"],
-    ["provider is connected to a different chain", 4901, "provider is connected to a different chain"],
+    ["provider is connected to a different chain", 4901, "Your wallet is on another network than this site. Switch it there and try again."],
   ])("knows that nothing was sent: %s (%s)", async (message, code, shown) => {
     const provider = installProvider(undefined, true);
     const answer = provider.request.getMockImplementation()!;

@@ -24,40 +24,69 @@ approvals = Hash(default_value=0)
 metadata = Hash()
 operator = Variable()
 
+# Wallets and explorers read these events to show transfers.
+TransferEvent = LogEvent('Transfer', {
+    'from': indexed(str),
+    'to': indexed(str),
+    'amount': (int, decimal),
+})
+
+ApproveEvent = LogEvent('Approve', {
+    'from': indexed(str),
+    'to': indexed(str),
+    'amount': (int, decimal),
+})
+
+# Tokens sent to another spelling of an account key are lost.
+def require_account(account: str):
+    assert account != '', 'Account is required'
+    key = account.strip()
+    if len(key) != 64 or account == key.lower():
+        return
+    for character in key:
+        if character not in '0123456789abcdefABCDEF':
+            return
+    assert False, 'An account key is 64 lowercase hex characters'
+
 @construct
 def seed():
     operator.set(ctx.caller)
     metadata['token_name'] = 'My Token'
     metadata['token_symbol'] = 'MTK'
     metadata['token_logo_url'] = ''
+    metadata['token_logo_svg'] = ''
     metadata['token_website'] = ''
 
     # Mint initial supply to the deployer
     balances[ctx.caller] = 1_000_000
+    metadata['total_supply'] = 1_000_000
 
 @export
 def change_metadata(key: str, value: Any):
     assert ctx.caller == operator.get(), 'Only the contract owner can change metadata'
+    assert key != 'total_supply', 'The supply is fixed'
     metadata[key] = value
 
 @export
 def transfer(amount: decimal, to: str):
-    assert to != '', 'Recipient is required'
+    require_account(to)
     assert amount > 0, 'Cannot send non-positive amount'
     assert balances[ctx.caller] >= amount, 'Insufficient balance'
 
     balances[ctx.caller] -= amount
     balances[to] += amount
+    TransferEvent({'from': ctx.caller, 'to': to, 'amount': amount})
 
 @export
 def approve(amount: decimal, to: str):
-    assert to != '', 'Spender is required'
+    require_account(to)
     assert amount >= 0, 'Cannot approve negative amount'
     approvals[ctx.caller, to] = amount
+    ApproveEvent({'from': ctx.caller, 'to': to, 'amount': amount})
 
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
-    assert to != '', 'Recipient is required'
+    require_account(to)
     assert amount > 0, 'Cannot send non-positive amount'
     assert approvals[main_account, ctx.caller] >= amount, 'Not enough approval'
     assert balances[main_account] >= amount, 'Insufficient balance'
@@ -65,6 +94,7 @@ def transfer_from(amount: decimal, to: str, main_account: str):
     approvals[main_account, ctx.caller] -= amount
     balances[main_account] -= amount
     balances[to] += amount
+    TransferEvent({'from': main_account, 'to': to, 'amount': amount})
 
 @export
 def balance_of(address: str):
