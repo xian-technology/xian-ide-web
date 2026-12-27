@@ -16,7 +16,7 @@ contracts.
 - `hooks/` — one hook per concern (files, network, wallet, check, deployments,
   calls, explorer, layout). `useIDE` composes the ones the panels share.
 - `lib/` — integration layer and logic without React:
-  - `compiler.ts`, `compiler-client.ts` — WASM compiler loading and
+  - `compiler.ts` — WASM compiler loading and
     diagnostics.
   - `deployment.ts` — source-backed `submission.submit_contract` payloads.
   - `wallet.ts` — injected-provider connection and transaction flow.

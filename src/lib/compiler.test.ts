@@ -223,4 +223,19 @@ describe("WASM compiler integration", () => {
     const marker = toEditorDiagnostic({ severity: "warning", code: "W1", message: "warning" }, []);
     expect(marker).toMatchObject({ severity: "warning", line: 1, col: 1, endLine: 1, endCol: 1 });
   });
+
+  it("uses V2 numeric diagnostics", () => {
+    const exact = "@export\ndef quote(amount: decimal):\n    return quantize(amount, 2, 'floor')";
+    expect(diagnoseContract("con_quote", exact)).toEqual([]);
+    expect(
+      diagnoseContract("con_quote", exact.replace("amount: decimal", "amount: float"))
+    ).toContainEqual(expect.objectContaining({ severity: "error", code: "xian.lint.E014" }));
+  });
+
+  it("diagnoses retired proof calls in the browser editor", () => {
+    const source = "@export\ndef check():\n    return zk.verify_groth16('key', 'proof', [])";
+    expect(diagnoseContract("con_check", source)).toContainEqual(
+      expect.objectContaining({ severity: "error", message: expect.stringContaining("implicit zk host module has been retired") })
+    );
+  });
 });
