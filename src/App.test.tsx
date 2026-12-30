@@ -483,6 +483,25 @@ describe("networks", () => {
     await screen.findByRole("button", { name: "balance_of(address)" });
   });
 
+  it("keeps a chosen network, and otherwise takes the one of the site", async () => {
+    chains[OTHER] = { chainId: "chain-2", contracts: {} };
+    // Earlier versions saved the network of the site as if it had been chosen, and stayed there when the site moved on.
+    localStorage.setItem("xian-ide-network-url", JSON.stringify(OTHER));
+    render(<App />);
+    await button(/^Network Local, connected/i);
+    expect(Object.values({ ...localStorage })).not.toContain(JSON.stringify(LOCAL));
+
+    await connectTo(OTHER);
+    await button(/^Network rpc\.example\.org, connected/i);
+    cleanup();
+    render(<App />);
+    await button(/^Network rpc\.example\.org, connected/i);
+
+    await connectTo(LOCAL);
+    await button(/^Network Local, connected/i);
+    expect(Object.values({ ...localStorage })).not.toContain(JSON.stringify(LOCAL));
+  });
+
   it("asks for a network when the endpoint does not answer, and tries again on request", async () => {
     const chain = chains[LOCAL];
     chains = {};

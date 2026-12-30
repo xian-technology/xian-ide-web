@@ -8,8 +8,10 @@ import { useStoredState } from "./useStoredState";
 
 const RETRY_MS = 3000;
 
-function storedUrl(stored: unknown): string {
-  return (typeof stored === "string" && normalizeRpcUrl(stored)) || DEFAULT_RPC;
+/** The network somebody chose. Null follows the site's own, also when that changes. */
+function chosenUrl(stored: unknown): string | null {
+  const url = typeof stored === "string" ? normalizeRpcUrl(stored) : "";
+  return url === DEFAULT_RPC ? null : url || null;
 }
 
 /** What the current connection attempt found; an older attempt's answer is ignored. */
@@ -30,7 +32,8 @@ function useRetry(offline: boolean, rpc: IdeRpc, onFound: (chainId: string) => v
 }
 
 export function useNetwork(log: (type: "success" | "error", message: string) => void) {
-  const [networkUrl, setNetworkUrl] = useStoredState("xian-ide-network-url", storedUrl);
+  const [chosen, setChosen] = useStoredState("xian-ide-chosen-network", chosenUrl);
+  const networkUrl = chosen ?? DEFAULT_RPC;
   const [attempt, setAttempt] = useState(0);
   const [probe, setProbe] = useState<Probe | null>(null);
   const rpc = useMemo(() => new IdeRpc(networkUrl), [networkUrl]);
@@ -45,9 +48,9 @@ export function useNetwork(log: (type: "success" | "error", message: string) => 
 
   /** Select an endpoint, or try the current one again. */
   const changeNetwork = useCallback((url: string) => {
-    setNetworkUrl(storedUrl(url));
+    setChosen(chosenUrl(url));
     setAttempt((current) => current + 1);
-  }, [setNetworkUrl]);
+  }, [setChosen]);
 
   const recordChainId = useCallback((observed: string) => {
     setProbe((current) => (current && current.attempt > attempt ? current : { attempt, chainId: observed }));

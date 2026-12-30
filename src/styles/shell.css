@@ -16,7 +16,7 @@
 
 /* Top bar */
 .topbar {
-  display: grid; grid-template-columns: 1fr minmax(180px, 400px) 1fr; align-items: center; gap: 16px;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(180px, 400px) minmax(max-content, 1fr); align-items: center; gap: 16px;
   padding: 0 10px; background: var(--bg-side); border-bottom: 1px solid var(--line);
 }
 .topbar-side { display: flex; align-items: center; gap: 6px }
