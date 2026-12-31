@@ -107,7 +107,7 @@ export async function executeContractCall<Result>(options: ExecuteContractCallOp
     if (!simulation.success) {
       throw new Error(`Simulation failed: ${simulation.error || "Unknown error"}`);
     }
-    chi = chiToSupply(simulation.chiUsed);
+    chi = chiToSupply(simulation.chiUsed, undefined, options);
     if (options.expectedChainId !== undefined) await rpc.requireChainId(chainId);
   }
   return options.sendCall({

@@ -141,6 +141,17 @@ describe("contract execution", () => {
     expect(sendCall).toHaveBeenCalledWith({ chainId: "xian-local", expectedSender: "alice", contract: "con_counter", function: "increment", kwargs: { by: 2 }, chi: 1_002 });
   });
 
+  it.each([
+    ["con_council", "vote", 1_250],
+    ["validators", "vote", 2_900],
+    ["validators", "claim_unbond", 1_120],
+  ] as const)("supplies the SDK margin for %s.%s", async (contract, method, chi) => {
+    const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 1_000 }));
+    const sendCall = vi.fn<WalletSendCall>();
+    await executeContractCall({ ...call, contract, function: method, rpc: rpc(simulate), sendCall });
+    expect(sendCall.mock.calls[0]?.[0].chi).toBe(chi);
+  });
+
   it("refuses a call whose simulated cost exceeds the transaction cap", async () => {
     const simulate = vi.fn<SimulateCall>(async () => ({ success: true, chiUsed: 200_001 }));
     const sendCall = vi.fn<WalletSendCall>(async () => ({}));
