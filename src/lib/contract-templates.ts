@@ -39,8 +39,8 @@ ApproveEvent = LogEvent('Approve', {
 
 # Tokens sent to another spelling of an account key are lost.
 def require_account(account: str):
-    assert account != '', 'Account is required'
     key = account.strip()
+    assert key != '', 'Account is required'
     if len(key) != 64 or account == key.lower():
         return
     for character in key:
