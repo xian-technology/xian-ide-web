@@ -12,15 +12,23 @@ function StateValue({ result }: { result: Outcome<string> | null }) {
     : <p className="field-error" role="alert">{result.message}</p>;
 }
 
-function useStateRead(readState: ReadState, stateKey: string | null, revision: number) {
-  const [read, setRead] = useState<{ stateKey: string; result: Outcome<string> } | null>(null);
+/** Each submitted lookup gets its own identity, even when the key stays the same. */
+type Lookup = { key: string };
+
+function useStateRead(readState: ReadState, request: string | Lookup | null, revision: number) {
+  const [read, setRead] = useState<{
+    request: string | Lookup; revision: number; readState: ReadState; result: Outcome<string>;
+  } | null>(null);
   useEffect(() => {
-    if (stateKey === null) return;
+    if (request === null) return;
     let active = true;
-    void readState(stateKey).then((result) => { if (active) setRead({ stateKey, result }); });
+    const key = typeof request === "string" ? request : request.key;
+    void readState(key).then((result) => {
+      if (active) setRead({ request, revision, readState, result });
+    });
     return () => { active = false; };
-  }, [readState, stateKey, revision]);
-  return read?.stateKey === stateKey ? read.result : null;
+  }, [readState, request, revision]);
+  return read?.request === request && read.revision === revision && read.readState === readState ? read.result : null;
 }
 
 function VariableRow({ contract, name, revision, readState }: {
@@ -34,14 +42,17 @@ function HashRow({ contract, name, revision, readState }: {
   contract: string; name: string; revision: number; readState: ReadState;
 }) {
   const [typed, setTyped] = useState("");
-  const [asked, setAsked] = useState<string | null>(null);
-  const result = useStateRead(readState, asked === null ? null : `${contract}.${name}:${asked}`, revision);
+  const [asked, setAsked] = useState<Lookup | null>(null);
+  const result = useStateRead(readState, asked, revision);
   return (
     <li className="state-row">
       <code>{name}</code>
       <form
         className="input-with-button"
-        onSubmit={(event) => { event.preventDefault(); if (typed.trim()) setAsked(typed.trim()); }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed.trim()) setAsked({ key: `${contract}.${name}:${typed.trim()}` });
+        }}
       >
         <input
           className="input mono"
@@ -50,7 +61,7 @@ function HashRow({ contract, name, revision, readState }: {
           aria-label={`Key in ${name}`}
           autoComplete="off"
           spellCheck={false}
-          onChange={(event) => setTyped(event.target.value)}
+          onChange={(event) => { setTyped(event.target.value); setAsked(null); }}
         />
         <button type="submit" className="icon-button" aria-label={`Look up in ${name}`} title="Look up" disabled={!typed.trim()}>
           <ArrowRight size={15} aria-hidden="true" />

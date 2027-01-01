@@ -92,9 +92,13 @@ describe("using a deployed contract", () => {
   });
 
   it("shows the outcome under the function", () => {
-    const simulated = { "s.read": { status: "simulated" as const, chi: 1184, value: "1250.75" } };
+    const simulated: IDE["calls"] = {
+      "s.read": { state: { status: "simulated", chi: 1184, value: "1250.75" }, simulation: { account: ACCOUNT, fields: undefined } }
+    };
     expect(read(contractPanel({ explorer, calls: simulated }))).toMatch(/Would succeed 1,184 chi Returns 1250.75/);
-    const refused = { "s.read": { status: "failed" as const, reason: "not-executed" as const, message: "Rejected in the wallet." } };
+    const refused: IDE["calls"] = {
+      "s.read": { state: { status: "failed", reason: "not-executed", message: "Rejected in the wallet." }, simulation: null }
+    };
     expect(read(contractPanel({ explorer, calls: refused }))).toContain("Not executed Rejected in the wallet.");
   });
 

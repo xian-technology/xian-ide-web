@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { ExplorerData } from "../hooks/useContractExplorer";
-import type { CallMode } from "../hooks/useContractCalls";
+import { shownCall, type CallMode } from "../hooks/useContractCalls";
 import type { IDE } from "../hooks/useIDE";
 import { buildMethodKwargs, methodArgInput, methodArgsKey, withMethodArgInput, type MethodArgInputs } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
@@ -57,10 +57,15 @@ function FunctionList({ data, ...props }: Props & { data: ExplorerData }) {
   if (data.methods.length === 0) return <p className="hint">This contract exports no functions.</p>;
   const shown = data.methods.filter(({ name }) => name.toLowerCase().includes(filter.trim().toLowerCase()));
 
+  const stateOf = (method: string) => {
+    const key = methodArgsKey(file.id, method);
+    return shownCall(ide.calls[key], ide.walletAccount, inputs[key]);
+  };
+
   const call = (method: ExplorerData["methods"][number]) => (mode: CallMode) => {
     const built = buildMethodKwargs(inputs, file.id, method);
     if (!built.ok) return built.message;
-    void ide.callFunction(mode, method.name, built.kwargs);
+    void ide.callFunction(mode, method.name, built.kwargs, inputs);
     return null;
   };
 
@@ -80,7 +85,7 @@ function FunctionList({ data, ...props }: Props & { data: ExplorerData }) {
               onChange: (argument, value) =>
                 onInputsChange((current) => withMethodArgInput(current, file.id, method.name, argument, value)),
             }}
-            state={ide.calls[methodArgsKey(file.id, method.name)]}
+            state={stateOf(method.name)}
             busy={ide.busy}
             walletConnected={ide.walletAccount !== null}
             onCall={call(method)}

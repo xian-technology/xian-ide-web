@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { methodArgsKey, readableValue } from "../lib/contract-args";
+import { methodArgsKey, readableValue, type MethodArgInputs } from "../lib/contract-args";
 import type { ChainContractFile } from "../lib/contract-files";
 import { executeContractCall } from "../lib/deployment";
 import { failed } from "../lib/outcome";
@@ -19,6 +19,18 @@ export type CallState =
   | { status: "sent" | "pending"; txHash?: string }
   | { status: "failed"; reason: CallFailure; message: string };
 
+interface CallEntry {
+  state: CallState;
+  /** A simulation describes one sender and one immutable set of typed fields. */
+  simulation: { account: string | null; fields: MethodArgInputs[string] | undefined } | null;
+}
+
+export function shownCall(entry: CallEntry | undefined, account: string | null, fields: MethodArgInputs[string] | undefined) {
+  const simulated = entry?.simulation;
+  if (simulated && (simulated.account !== account || simulated.fields !== fields)) return undefined;
+  return entry?.state;
+}
+
 interface Context {
   account: string | null;
   /** The open contract, while its own network is selected. */
@@ -28,20 +40,32 @@ interface Context {
   exclusively: Exclusively;
 }
 
+function callFeedback(mode: CallMode, label: string, log: Log, report: (state: CallState) => void) {
+  const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
+    const { message } = failed(error);
+    log("error", `${label}: ${message}`);
+    report({ status: "failed", reason: error instanceof UnconfirmedError ? "unanswered" : reason, message });
+  };
+  const show = (result: SendCallResult) => {
+    report({ status: result.status === "pending" ? "pending" : "sent", txHash: result.txHash });
+    logSent(log, result, label, "executed");
+  };
+  return { fail, show };
+}
+
 /** The latest simulation or transaction of every function called in this session. */
 export function useContractCalls({ account, file, rpc, log, exclusively }: Context) {
-  const [calls, attempt] = useLatest<CallState>();
+  const [calls, attempt] = useLatest<CallEntry>();
 
-  const callFunction = useCallback(async (mode: CallMode, func: string, kwargs: Record<string, unknown>) => {
-    const origin = file?.origin;
-    if (!file || !origin) return;
+  const callFunction = useCallback(async (mode: CallMode, func: string, kwargs: Record<string, unknown>, inputs: MethodArgInputs) => {
+    if (!file?.origin) return;
+    const { origin } = file;
     const label = `${file.name}.${func}`;
-    const report = attempt(methodArgsKey(file.id, func));
-    const fail = (error: unknown, reason: CallFailure = mode === "send" ? "not-executed" : "not-simulated") => {
-      const { message } = failed(error);
-      log("error", `${label}: ${message}`);
-      report({ status: "failed", reason: error instanceof UnconfirmedError ? "unanswered" : reason, message });
-    };
+    const key = methodArgsKey(file.id, func);
+    const publish = attempt(key);
+    const simulation = mode === "simulate" ? { account, fields: inputs[key] } : null;
+    const report = (state: CallState) => publish({ state, simulation });
+    const { fail, show } = callFeedback(mode, label, log, report);
     if (!account) return fail("Connect a wallet first.");
 
     const simulate = async () => {
@@ -53,10 +77,6 @@ export function useContractCalls({ account, file, rpc, log, exclusively }: Conte
       report({ status: "simulated", chi: result.chiUsed, value });
       log("success", `${label} simulated, ${result.chiUsed} chi`);
       log("result", value);
-    };
-    const show = (result: SendCallResult) => {
-      report({ status: result.status === "pending" ? "pending" : "sent", txHash: result.txHash });
-      logSent(log, result, label, "executed");
     };
     const send = async () => {
       const result = await executeContractCall({

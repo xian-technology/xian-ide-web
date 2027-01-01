@@ -318,6 +318,33 @@ describe("using a deployed contract", () => {
     expect(sent).toEqual([]);
   });
 
+  it.each(["argument", "account"])("hides a late simulation after changing the %s", async change => {
+    await openFunction();
+    const release = hold(/simulate_tx/);
+    await press("Simulate");
+    if (change === "argument") type(/^address/, "bob");
+    else act(() => accountsChanged?.(["f".repeat(64)]));
+    await release();
+    fireEvent.click(screen.getByRole("tab", { name: /^Activity/ }));
+    await screen.findByText("con_vault.balance_of simulated, 1184 chi");
+    expect(screen.queryByText("Would succeed")).toBeNull();
+    expect(sent).toEqual([]);
+
+    await press("Simulate");
+    expect(await screen.findByText("Would succeed")).toBeTruthy();
+  });
+
+  it("keeps a submitted transaction visible while editing the next call", async () => {
+    await openFunction();
+    answer = unconfirmed;
+    await press("Send transaction");
+    await screen.findByText("Sent, awaiting confirmation");
+    type(/^address/, "bob");
+    expect(screen.getByText("Sent, awaiting confirmation")).toBeTruthy();
+    execution = { code: 0 };
+    await screen.findByText("Executed on-chain");
+  });
+
   it("sends for the shown account with the simulated cost and a margin", async () => {
     await openFunction();
     await press("Send transaction");
@@ -409,6 +436,25 @@ describe("using a deployed contract", () => {
     type("Key in balances", "alice");
     await press("Look up in balances");
     await screen.findByText('"value of con_vault.balances:alice"');
+  });
+
+  it.each(["edit", "repeat"])("clears the previous value when I %s a key lookup", async action => {
+    await openVault();
+    fireEvent.click(await screen.findByRole("tab", { name: /^State/ }));
+    type("Key in balances", "alice");
+    await press("Look up in balances");
+    const result = '"value of con_vault.balances:alice"';
+    await screen.findByText(result);
+
+    const release = hold(/balances:alice/);
+    if (action === "edit") type("Key in balances", "bob");
+    else await press("Look up in balances");
+    try {
+      expect(screen.queryByText(result)).toBeNull();
+    } finally {
+      await release();
+    }
+    if (action === "repeat") expect(await screen.findByText(result)).toBeTruthy();
   });
 
   it("shows the contract that is open when an earlier one answers late", async () => {

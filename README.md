@@ -59,7 +59,9 @@ The panel on the right follows the open contract:
   such as **Show the problem**, **Connect wallet** or **Deploy**. The compiler checks
   the draft whenever typing pauses.
 - **A deployed contract** shows its functions, to simulate or send, and its state. The
-  result appears under the function that was called.
+  result appears under the function that was called. Editing an argument or
+  switching accounts hides the old simulation. Sent transactions stay visible.
+  Looking up a state key again reads its latest value from the node.
 
 | Shortcut | Action |
 | --- | --- |
